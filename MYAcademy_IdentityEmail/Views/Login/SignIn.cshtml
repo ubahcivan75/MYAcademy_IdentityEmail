@@ -1,0 +1,17 @@
+﻿@model UserLoginViewModel
+@{
+    ViewData["Title"] = "SignIn";
+    Layout = null;  
+}
+<link href="~/lib/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" />
+<div class="container">
+    <br/></br>
+ <form method="post">
+    <label>Kullanıcı Adı</label>
+    <input type="text" asp-for="UserName" class="form-control" />
+    <br/>
+    <label>Şifre</label>
+    <input type="password" asp-for="Password" class="form-control" />
+    <button class="btn btn-info">Giriş Yap</button>
+    </form>
+</div>
