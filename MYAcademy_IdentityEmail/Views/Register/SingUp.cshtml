@@ -1,33 +1,158 @@
-﻿@model UserRegisterViewModel
+@model UserRegisterViewModel
 @{
-    ViewData["Title"] = "SingUp";
-    Layout = null;
+    ViewData["Title"] = "Kayıt Ol";
+    ViewData["BrandTitle"] = "Birkaç saniyede hesabını oluştur.";
+    ViewData["BrandText"] = "Kaydolduktan sonra e-postana 6 haneli bir doğrulama kodu göndereceğiz. Hesabını doğruladığın anda mesajlaşmaya başlayabilirsin.";
+    Layout = "~/Views/Shared/_AuthLayout.cshtml";
+
+    // Sunucudan dönen, belirli bir alana ait olmayan hatalar (ör. beklenmeyen hata)
+    var generalErrors = ViewData.ModelState[string.Empty]?.Errors ?? new Microsoft.AspNetCore.Mvc.ModelBinding.ModelErrorCollection();
 }
 
-<link href="~/lib/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" />
-
-<div class="container">
-    <br/><br/>
-    <form method="post">
-        <label>Adınız</label>
-        <input type="text" asp-for="Name" class="form-control" />
-        <br/>
-        <label>Soyadınız</label>
-        <input type="text" asp-for="Surname" class="form-control" />
-        <br />
-        <label>Kullanıcı Adı</label>
-        <input type="text" asp-for="UserName" class="form-control" />
-        <br />
-        <label>Mail adresiniz</label>
-        <input type="text" asp-for="Email" class="form-control" />
-        <br />
-        <label>Şifreniz</label>
-        <input type="text" asp-for="Password" class="form-control" />
-        <br />
-        <label>Şifre Tekrar</label>
-        <input type="text" asp-for="ConfirmPassword" class="form-control" />
-        <br />
-        <button class="btn btn-info">Kullanıcıyı Oluştur</button> 
-    </form>
+<div class="auth-head">
+    <span class="auth-eyebrow"><i class="bi bi-stars"></i> Yeni hesap</span>
+    <h1 class="auth-title">Postane'ye katıl</h1>
+    <p class="auth-sub">Zaten hesabın var mı? <a asp-controller="Login" asp-action="SignIn">Giriş yap</a></p>
 </div>
-    
+
+@if (generalErrors.Count > 0)
+{
+    <div class="auth-alert alert-danger-soft" role="alert">
+        <i class="bi bi-exclamation-octagon"></i>
+        <ul>
+            @foreach (var e in generalErrors)
+            {
+                <li>@e.ErrorMessage</li>
+            }
+        </ul>
+    </div>
+}
+
+<form asp-controller="Register" asp-action="SingUp" method="post" id="registerForm" novalidate>
+    @* asp-action form tag helper'ı CSRF token'ını otomatik ekler; controller'da [ValidateAntiForgeryToken] var *@
+
+    <div class="field-row">
+        <div class="field @(ViewData.ModelState["Name"]?.Errors.Count > 0 ? "has-error" : "")">
+            <label asp-for="Name"></label>
+            <div class="input-wrap">
+                <i class="bi bi-person lead"></i>
+                <input asp-for="Name" placeholder="Ahmet" autocomplete="given-name" autofocus />
+            </div>
+            <span asp-validation-for="Name" class="field-error"></span>
+        </div>
+
+        <div class="field @(ViewData.ModelState["Surname"]?.Errors.Count > 0 ? "has-error" : "")">
+            <label asp-for="Surname"></label>
+            <div class="input-wrap">
+                <i class="bi bi-person lead"></i>
+                <input asp-for="Surname" placeholder="Yılmaz" autocomplete="family-name" />
+            </div>
+            <span asp-validation-for="Surname" class="field-error"></span>
+        </div>
+    </div>
+
+    <div class="field @(ViewData.ModelState["UserName"]?.Errors.Count > 0 ? "has-error" : "")">
+        <label asp-for="UserName"></label>
+        <div class="input-wrap">
+            <i class="bi bi-at lead"></i>
+            <input asp-for="UserName" placeholder="ahmet.yilmaz" autocomplete="username" spellcheck="false" />
+        </div>
+        <span asp-validation-for="UserName" class="field-error"></span>
+    </div>
+
+    <div class="field @(ViewData.ModelState["Email"]?.Errors.Count > 0 ? "has-error" : "")">
+        <label asp-for="Email"></label>
+        <div class="input-wrap">
+            <i class="bi bi-envelope lead"></i>
+            <input asp-for="Email" type="email" placeholder="ahmet@ornek.com" autocomplete="email" spellcheck="false" />
+        </div>
+        <span asp-validation-for="Email" class="field-error"></span>
+    </div>
+
+    <div class="field @(ViewData.ModelState["Password"]?.Errors.Count > 0 ? "has-error" : "")">
+        <label asp-for="Password"></label>
+        <div class="input-wrap">
+            <i class="bi bi-lock lead"></i>
+            <input asp-for="Password" placeholder="En az 8 karakter" autocomplete="new-password" />
+            <button type="button" class="toggle-pass" data-toggle-password="Password" aria-label="Şifreyi göster"><i class="bi bi-eye"></i></button>
+        </div>
+        <span asp-validation-for="Password" class="field-error"></span>
+
+        <div class="strength" id="strength" data-level="0">
+            <div class="strength-bar"><span></span><span></span><span></span><span></span></div>
+            <div class="strength-label"><span>Şifre gücü</span><strong id="strengthText">—</strong></div>
+        </div>
+
+        <ul class="pass-rules" id="passRules">
+            <li data-rule="length"><i class="bi bi-circle"></i>En az 8 karakter</li>
+            <li data-rule="upper"><i class="bi bi-circle"></i>Bir büyük harf</li>
+            <li data-rule="lower"><i class="bi bi-circle"></i>Bir küçük harf</li>
+            <li data-rule="digit"><i class="bi bi-circle"></i>Bir rakam</li>
+            <li data-rule="special"><i class="bi bi-circle"></i>Bir özel karakter</li>
+            <li data-rule="unique"><i class="bi bi-circle"></i>4 farklı karakter</li>
+        </ul>
+    </div>
+
+    <div class="field @(ViewData.ModelState["ConfirmPassword"]?.Errors.Count > 0 ? "has-error" : "")">
+        <label asp-for="ConfirmPassword"></label>
+        <div class="input-wrap">
+            <i class="bi bi-shield-check lead"></i>
+            <input asp-for="ConfirmPassword" placeholder="Şifreni tekrar yaz" autocomplete="new-password" />
+            <button type="button" class="toggle-pass" data-toggle-password="ConfirmPassword" aria-label="Şifreyi göster"><i class="bi bi-eye"></i></button>
+        </div>
+        <span asp-validation-for="ConfirmPassword" class="field-error"></span>
+    </div>
+
+    <button type="submit" class="btn-auth mt-2" id="registerBtn">
+        <i class="bi bi-person-plus"></i>
+        <span>Hesabımı Oluştur</span>
+    </button>
+
+    <p class="auth-switch">Kayıt olarak hesabının e-posta ile doğrulanacağını kabul edersin.</p>
+</form>
+
+@section Scripts {
+    <script>
+        (function () {
+            const pass = document.getElementById('Password');
+            const strength = document.getElementById('strength');
+            const strengthText = document.getElementById('strengthText');
+            const rules = {
+                length:  v => v.length >= 8,
+                upper:   v => /[A-ZÇĞİÖŞÜ]/.test(v),
+                lower:   v => /[a-zçğıöşü]/.test(v),
+                digit:   v => /\d/.test(v),
+                special: v => /[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]/.test(v),
+                unique:  v => new Set(v).size >= 4
+            };
+            const labels = ['—', 'Zayıf', 'Orta', 'İyi', 'Güçlü'];
+
+            function update() {
+                const v = pass.value;
+                let passed = 0;
+                for (const [name, test] of Object.entries(rules)) {
+                    const ok = test(v);
+                    if (ok) passed++;
+                    const li = document.querySelector(`[data-rule="${name}"]`);
+                    li.classList.toggle('ok', ok);
+                    li.querySelector('i').className = ok ? 'bi bi-check-circle-fill' : 'bi bi-circle';
+                }
+                // 6 kuralı 4 seviyeye indir
+                const level = v.length === 0 ? 0 : passed <= 2 ? 1 : passed <= 4 ? 2 : passed === 5 ? 3 : 4;
+                strength.dataset.level = level;
+                strengthText.textContent = labels[level];
+            }
+            pass.addEventListener('input', update);
+            update();
+
+            // Gönderimde butonu kilitle (çift tıklamayı önler)
+            const form = document.getElementById('registerForm');
+            const btn = document.getElementById('registerBtn');
+            form.addEventListener('submit', function () {
+                if (window.jQuery && !$(form).valid()) return;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border" role="status"></span><span>Hesap oluşturuluyor…</span>';
+            });
+        })();
+    </script>
+}
