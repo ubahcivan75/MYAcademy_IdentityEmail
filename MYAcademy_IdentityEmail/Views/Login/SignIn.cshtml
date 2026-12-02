@@ -1,17 +1,64 @@
-﻿@model UserLoginViewModel
+@model UserLoginViewModel
 @{
-    ViewData["Title"] = "SignIn";
-    Layout = null;  
+    ViewData["Title"] = "Giriş Yap";
+    ViewData["BrandTitle"] = "Tekrar hoş geldin 👋";
+    ViewData["BrandText"] = "Gelen kutun seni bekliyor. Giriş yap, kaldığın yerden devam et.";
+    Layout = "~/Views/Shared/_AuthLayout.cshtml";
 }
-<link href="~/lib/bootstrap/dist/css/bootstrap.min.css" rel="stylesheet" />
-<div class="container">
-    <br/></br>
- <form method="post">
-    <label>Kullanıcı Adı</label>
-    <input type="text" asp-for="UserName" class="form-control" />
-    <br/>
-    <label>Şifre</label>
-    <input type="password" asp-for="Password" class="form-control" />
-    <button class="btn btn-info">Giriş Yap</button>
-    </form>
+
+<div class="auth-head">
+    <span class="auth-eyebrow eyebrow-sky"><i class="bi bi-box-arrow-in-right"></i> Giriş</span>
+    <h1 class="auth-title">Hesabına giriş yap</h1>
+    <p class="auth-sub">Hesabın yok mu? <a asp-controller="Register" asp-action="SignUp">Hemen kaydol</a></p>
 </div>
+
+<partial name="_AuthAlerts" />
+
+<form asp-controller="Login" asp-action="SignIn" method="post" id="loginForm" novalidate>
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div class="field @(ViewData.ModelState["UserName"]?.Errors.Count > 0 ? "has-error" : "")">
+        <label asp-for="UserName"></label>
+        <div class="input-wrap">
+            <i class="bi bi-person lead"></i>
+            <input asp-for="UserName" placeholder="kullanici.adi veya ornek@mail.com" autocomplete="username" spellcheck="false" autofocus />
+        </div>
+        <span asp-validation-for="UserName" class="field-error"></span>
+    </div>
+
+    <div class="field @(ViewData.ModelState["Password"]?.Errors.Count > 0 ? "has-error" : "")">
+        <label asp-for="Password"></label>
+        <div class="input-wrap">
+            <i class="bi bi-lock lead"></i>
+            <input asp-for="Password" placeholder="Şifren" autocomplete="current-password" />
+            <button type="button" class="toggle-pass" data-toggle-password="Password" aria-label="Şifreyi göster"><i class="bi bi-eye"></i></button>
+        </div>
+        <span asp-validation-for="Password" class="field-error"></span>
+    </div>
+
+    <div class="login-options">
+        <label class="remember">
+            <input asp-for="RememberMe" type="checkbox" />
+            <span class="switch"></span>
+            <span>Beni hatırla <small>(14 gün)</small></span>
+        </label>
+        <a asp-controller="Password" asp-action="ForgotPassword" class="forgot-link"><i class="bi bi-key"></i> Şifremi unuttum</a>
+    </div>
+
+    <button type="submit" class="btn-auth mt-2" id="loginBtn">
+        <i class="bi bi-box-arrow-in-right"></i><span>Giriş Yap</span>
+    </button>
+
+    <p class="auth-switch">E-postanı doğrulamadın mı? <a asp-controller="ConfirmMail" asp-action="Index">Kodu gir</a></p>
+</form>
+
+@section Scripts {
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', function () {
+            if (window.jQuery && !$(this).valid()) return;
+            const btn = document.getElementById('loginBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border" role="status"></span><span>Giriş yapılıyor…</span>';
+        });
+    </script>
+}

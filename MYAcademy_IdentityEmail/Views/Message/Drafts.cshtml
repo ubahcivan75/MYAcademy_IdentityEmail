@@ -1,0 +1,101 @@
+@model List<MessageListItemViewModel>
+@{
+    ViewData["Title"] = "Taslaklar";
+    Layout = "~/Views/MessageLayout/Index.cshtml";
+    var count = Model.Count;
+}
+
+<main class="inbox-container drafts">
+
+    <div class="inbox-header">
+        <div>
+            <h1 class="inbox-title">
+                Taslaklar
+                <span class="inbox-stat is-draft"><span>@count</span> taslak</span>
+            </h1>
+            <p class="inbox-subtitle">Henüz gönderilmemiş mesajların. Düzenlemek ya da göndermek için birine tıkla.</p>
+        </div>
+        <a asp-action="CreateMessage" class="btn-new-mail"><i class="bi bi-pencil-square"></i> Yeni Mesaj</a>
+    </div>
+
+    <div class="inbox-filter-bar">
+        <div class="inbox-filters">
+            <span class="draft-info"><i class="bi bi-info-circle"></i> Taslaklar yalnızca sana görünür; alıcıya ulaşmaz.</span>
+        </div>
+        <div class="inbox-search">
+            <i class="bi bi-search"></i>
+            <input type="search" id="inboxSearch" placeholder="Taslaklarda ara" aria-label="Taslaklarda ara">
+        </div>
+    </div>
+
+    <form asp-action="DeleteDrafts" method="post" id="bulkForm" class="inbox-panel">
+        <div class="inbox-toolbar" id="inboxToolbar">
+            <input class="form-check-input" type="checkbox" id="selectAll" data-bs-toggle="tooltip" data-bs-title="Tümünü seç" aria-label="Tümünü seç">
+            <span class="toolbar-divider"></span>
+            <button type="submit" class="icon-btn bulk-action icon-danger" id="deleteDraftsBtn" data-bs-toggle="tooltip" data-bs-title="Seçili taslakları sil" aria-label="Seçili taslakları sil">
+                <i class="bi bi-trash3"></i>
+            </button>
+            <span class="selection-info" id="selectionInfo"></span>
+            <div class="toolbar-pagination"><span>@count taslak</span></div>
+        </div>
+
+        <ul class="mail-list" id="mailList">
+            @foreach (var d in Model)
+            {
+                var hasReceiver = !string.IsNullOrWhiteSpace(d.ContactEmail);
+                <li class="mail-item" data-id="@d.MessageId" data-read="true">
+                    <label class="mail-select"><input class="form-check-input mail-check" type="checkbox" name="ids" value="@d.MessageId" aria-label="Taslağı seç"></label>
+
+                    <span class="mail-avatar draft-avatar"><i class="bi bi-pencil"></i></span>
+
+                    <span class="mail-sender" title="@d.ContactEmail">
+                        <span class="draft-tag">Taslak</span>
+                        @if (hasReceiver)
+                        {
+                            <text>@d.ContactFullName</text>
+                        }
+                        else
+                        {
+                            <em class="text-muted-2">(alıcı yok)</em>
+                        }
+                    </span>
+
+                    <a asp-action="CreateMessage" asp-route-draft="@d.MessageId" class="mail-body">
+                        <span class="mail-subject">@(string.IsNullOrWhiteSpace(d.Subject) ? "(konu yok)" : d.Subject)</span>
+                        <span class="mail-preview">@d.Preview</span>
+                    </a>
+
+                    <span class="mail-meta">
+                        @if (!string.IsNullOrEmpty(d.CategoryName))
+                        {
+                            <span class="mail-label @MailDisplayHelper.LabelClass(d.CategoryName)">@d.CategoryName</span>
+                        }
+                        <time class="mail-date" datetime="@d.SendDate.ToString("s")" title="Son düzenleme: @MailDisplayHelper.FullDate(d.SendDate)">
+                            <i class="bi bi-pencil-fill small"></i> @MailDisplayHelper.FormatDate(d.SendDate)
+                        </time>
+                    </span>
+                </li>
+            }
+        </ul>
+
+        <div class="mail-empty" id="mailEmpty" hidden="@(count > 0)">
+            <i class="bi bi-file-earmark-text"></i>
+            <strong>Taslak yok</strong>
+            <span>Mesaj yazarken <kbd>Ctrl</kbd>+<kbd>S</kbd> ya da "Taslak olarak kaydet" ile saklayabilirsin.</span>
+        </div>
+
+        <div class="inbox-footer">
+            <span><strong>@count</strong> taslak. Silinen taslaklar geri getirilemez.</span>
+        </div>
+    </form>
+</main>
+
+@section Scripts {
+    <script src="~/js/mail-list.js" asp-append-version="true"></script>
+    <script>
+        document.getElementById('bulkForm').addEventListener('submit', e => {
+            const n = document.querySelectorAll('.mail-check:checked').length;
+            if (n > 0 && !confirm(n + ' taslak kalıcı olarak silinecek. Emin misin?')) e.preventDefault();
+        });
+    </script>
+}

@@ -1,4 +1,3 @@
-﻿
 @{
     Layout = null;
 }
@@ -6,30 +5,23 @@
 <!DOCTYPE html>
 <html lang="tr">
 
-    @await Component.InvokeAsync("_MessageLayoutStyleComponentPartial")
+@await Component.InvokeAsync("_MessageLayoutStyleComponentPartial")
 <body>
 
     @await Component.InvokeAsync("_MessageLayoutSidebarComponentPartial")
 
-
-    <!-- =====================================================
-         _Layout.cshtml — ana alan
-         ===================================================== -->
- 
     <div class="app-main">
-
         @await Component.InvokeAsync("_MessageLayoutNavbarComponentPartial")
 
-
-        <!-- =================================================
-             Inbox.cshtml
-             ================================================= -->
-        @RenderBody()   
+        @RenderBody()
     </div>
-    @await Component.InvokeAsync("_MessageLayoutScriptsComponentPartial")
 
-   
+    <partial name="_MailToast" />
+
+    @* AJAX istekleri (yıldız vb.) için CSRF token'ı; JS bunu "RequestVerificationToken" başlığıyla gönderir *@
+    <form id="ajaxTokenForm" class="d-none">@Html.AntiForgeryToken()</form>
+
+    @await Component.InvokeAsync("_MessageLayoutScriptsComponentPartial")
+    @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
-
-

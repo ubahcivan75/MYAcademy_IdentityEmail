@@ -1,0 +1,8 @@
+@* Mesaj ekranlarında ortak bildirim (TempData["MailToast"]) *@
+@{
+    var toast = TempData["MailToast"] as string;
+}
+@if (!string.IsNullOrEmpty(toast))
+{
+    <div class="mail-toast" role="status" id="mailToast"><i class="bi bi-check-circle-fill"></i> @toast</div>
+}

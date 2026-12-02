@@ -91,6 +91,12 @@ namespace MYAcademy_IdentityEmail.Migrations
                     b.Property<int?>("ValidCode")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ValidCodeExpireDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ValidCodeFailCount")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedEmail")
@@ -132,12 +138,33 @@ namespace MYAcademy_IdentityEmail.Migrations
                     b.Property<int>("CategoryId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsDraft")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPurgedByReceiver")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPurgedBySender")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsStarredByReceiver")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsStarredBySender")
                         .HasColumnType("bit");
 
                     b.Property<string>("MessageDetail")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("ReceiverCategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ReceiverDeletedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("ReceiverEmail")
                         .IsRequired()
@@ -146,7 +173,10 @@ namespace MYAcademy_IdentityEmail.Migrations
                     b.Property<DateTime>("SendDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("SendEMail")
+                    b.Property<DateTime?>("SenderDeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SenderEmail")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
@@ -157,6 +187,8 @@ namespace MYAcademy_IdentityEmail.Migrations
                     b.HasKey("MessageId");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("ReceiverCategoryId");
 
                     b.ToTable("Messages");
                 });
@@ -302,7 +334,14 @@ namespace MYAcademy_IdentityEmail.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("MYAcademy_IdentityEmail.Entities.Category", "ReceiverCategory")
+                        .WithMany()
+                        .HasForeignKey("ReceiverCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Category");
+
+                    b.Navigation("ReceiverCategory");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

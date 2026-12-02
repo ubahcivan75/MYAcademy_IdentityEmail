@@ -1,0 +1,149 @@
+@model MessageDetailViewModel
+@{
+    ViewData["Title"] = Model.Subject;
+    Layout = "~/Views/MessageLayout/Index.cshtml";
+    var listName = Model.IsInTrash ? "Trash" : (Model.IsIncoming ? "Inbox" : "Sendbox");
+    var listTitle = Model.IsInTrash ? "Çöp Kutusu" : (Model.IsIncoming ? "Gelen Kutusu" : "Gönderilenler");
+}
+
+<main class="inbox-container">
+    <div class="detail-topbar">
+        <a asp-action="@listName" class="detail-back">
+            <i class="bi bi-arrow-left"></i> @listTitle
+        </a>
+
+        <div class="detail-actions">
+            <a asp-action="CreateMessage" asp-route-replyTo="@Model.MessageId" class="detail-action act-reply" id="replyBtn"
+               data-bs-toggle="tooltip" data-bs-title="Yanıtla (R)">
+                <i class="bi bi-reply-fill"></i> Yanıtla
+            </a>
+            <a asp-action="CreateMessage" asp-route-forward="@Model.MessageId" class="detail-action act-forward" id="forwardBtn"
+               data-bs-toggle="tooltip" data-bs-title="Başka bir kullanıcıya ilet (F)">
+                <i class="bi bi-forward-fill"></i> İlet
+            </a>
+
+            @if (Model.IsIncoming)
+            {
+                <form asp-action="MarkAsRead" method="post" class="m-0" id="unreadForm">
+                    <input type="hidden" name="ids" value="@Model.MessageId" />
+                    <button type="submit" name="isRead" value="false" class="detail-action act-unread"
+                            data-bs-toggle="tooltip" data-bs-title="Okunmadı yap ve gelen kutusuna dön (U)">
+                        <i class="bi bi-envelope-fill"></i> Okunmadı yap
+                    </button>
+                </form>
+            }
+            else
+            {
+                @* Gönderen gözünden: alıcı mesajı açtı mı? *@
+                <span class="read-receipt @(Model.IsRead ? "is-read" : "")">
+                    <i class="bi @(Model.IsRead ? "bi-check2-all" : "bi-check2")"></i>
+                    @(Model.IsRead ? "Alıcı okudu" : "İletildi, henüz okunmadı")
+                </span>
+            }
+
+            @if (!Model.IsInTrash)
+            {
+                <form asp-action="MoveToTrash" method="post" class="m-0" id="trashForm">
+                    <input type="hidden" name="ids" value="@Model.MessageId" />
+                    <input type="hidden" name="returnTo" value="@(Model.IsIncoming ? "Inbox" : "Sendbox")" />
+                    <button type="submit" class="detail-action act-trash" data-bs-toggle="tooltip" data-bs-title="Çöp kutusuna taşı (Delete)">
+                        <i class="bi bi-trash3"></i> Sil
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+
+    @if (Model.IsInTrash)
+    {
+        <!-- CASE 10: Bu mesaj kullanıcının çöp kutusunda -->
+        <div class="trash-banner">
+            <i class="bi bi-trash3-fill"></i>
+            <span>Bu mesaj <strong>çöp kutunda</strong>. Geri yükleyebilir ya da kalıcı olarak silebilirsin.</span>
+            <form asp-action="Restore" method="post" class="m-0">
+                <input type="hidden" name="ids" value="@Model.MessageId" />
+                <input type="hidden" name="returnTo" value="@(Model.IsIncoming ? "Inbox" : "Sendbox")" />
+                <button type="submit" class="detail-action act-restore"><i class="bi bi-arrow-counterclockwise"></i> Geri yükle</button>
+            </form>
+            <form asp-action="DeletePermanently" method="post" class="m-0" onsubmit="return confirm('Bu mesaj senin için kalıcı olarak silinecek. Emin misin?');">
+                <input type="hidden" name="ids" value="@Model.MessageId" />
+                <button type="submit" class="detail-action act-purge"><i class="bi bi-x-octagon"></i> Kalıcı sil</button>
+            </form>
+        </div>
+    }
+
+    <article class="detail-card">
+        <header class="detail-head">
+            <div class="detail-subject-row">
+                <button type="button" class="detail-star" data-star-id="@Model.MessageId" id="starBtn"
+                        aria-pressed="@(Model.IsStarred ? "true" : "false")" data-bs-toggle="tooltip" data-bs-title="Yıldızla (S)">
+                    <i class="bi @(Model.IsStarred ? "bi-star-fill" : "bi-star")"></i>
+                </button>
+                <h1 class="detail-subject">@Model.Subject</h1>
+                @if (!string.IsNullOrEmpty(Model.CategoryName))
+                {
+                    <span class="mail-label @MailDisplayHelper.LabelClass(Model.CategoryName)"><i class="bi @MailDisplayHelper.LabelIcon(Model.CategoryName)"></i> @Model.CategoryName</span>
+                }
+
+                @* CASE 11: etiket sadece BENİM için değişir; karşı tarafın etiketi aynı kalır *@
+                <form asp-action="ChangeLabel" method="post" class="m-0 ms-auto">
+                    <input type="hidden" name="ids" value="@Model.MessageId" />
+                    <input type="hidden" name="returnTo" value="MessageDetail" />
+                    <partial name="_LabelMenu" model="Model.Labels" view-data='new ViewDataDictionary(ViewData) { ["LabelMenuCurrent"] = Model.CategoryName }' />
+                </form>
+            </div>
+
+            <div class="detail-people">
+                @if (!string.IsNullOrEmpty(Model.SenderImageUrl))
+                {
+                    <img src="@Model.SenderImageUrl" alt="" class="detail-avatar" style="object-fit:cover;" />
+                }
+                else
+                {
+                    <span class="detail-avatar mail-avatar @MailDisplayHelper.AvatarClass(Model.SenderEmail)">@MailDisplayHelper.Initials(Model.SenderFullName)</span>
+                }
+                <div class="detail-meta">
+                    <div><strong>@Model.SenderFullName</strong> <span class="text-muted-2">&lt;@Model.SenderEmail&gt;</span></div>
+                    <div class="text-muted-2">Kime: @Model.ReceiverFullName &lt;@Model.ReceiverEmail&gt;</div>
+                </div>
+                <time class="detail-date" datetime="@Model.SendDate.ToString("s")">
+                    <i class="bi bi-clock"></i> @MailDisplayHelper.FullDate(Model.SendDate)
+                </time>
+            </div>
+        </header>
+
+        @* İçerik HTML-encode edilerek basılır (XSS'e karşı); satır sonları CSS ile korunur *@
+        <div class="detail-body">@Model.MessageDetail</div>
+
+        <footer class="detail-footer">
+            <a asp-action="CreateMessage" asp-route-replyTo="@Model.MessageId" class="footer-btn btn-reply">
+                <i class="bi bi-reply-fill"></i> Yanıtla
+            </a>
+            <a asp-action="CreateMessage" asp-route-forward="@Model.MessageId" class="footer-btn btn-forward">
+                <i class="bi bi-forward-fill"></i> İlet
+            </a>
+            <span class="shortcut-hint">
+                <kbd>R</kbd> yanıtla · <kbd>F</kbd> ilet · <kbd>S</kbd> yıldız
+                @if (Model.IsIncoming)
+                {
+                    <text> · <kbd>U</kbd> okunmadı</text>
+                }
+            </span>
+        </footer>
+    </article>
+</main>
+
+@section Scripts {
+    <script>
+        // Klavye kısayolları: R = yanıtla, F = ilet, U = okunmadı yap, S = yıldız
+        document.addEventListener('keydown', e => {
+            if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, [contenteditable]')) return;
+            const key = e.key.toLowerCase();
+            if (key === 'r') document.getElementById('replyBtn')?.click();
+            if (key === 'f') document.getElementById('forwardBtn')?.click();
+            if (key === 'u') document.getElementById('unreadForm')?.requestSubmit();
+            if (key === 's') document.getElementById('starBtn')?.click();
+            if (e.key === 'Delete') document.getElementById('trashForm')?.requestSubmit();
+        });
+    </script>
+}

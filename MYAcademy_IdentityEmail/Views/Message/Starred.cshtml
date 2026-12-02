@@ -1,0 +1,88 @@
+@model List<MessageListItemViewModel>
+@{
+    ViewData["Title"] = "Yıldızlı Mesajlar";
+    Layout = "~/Views/MessageLayout/Index.cshtml";
+    var count = Model.Count;
+}
+
+<main class="inbox-container starred">
+
+    <div class="inbox-header">
+        <div>
+            <h1 class="inbox-title">
+                <i class="bi bi-star-fill title-star"></i> Yıldızlı Mesajlar
+                <span class="inbox-stat is-starred"><span id="starredTotal">@count</span> mesaj</span>
+            </h1>
+            <p class="inbox-subtitle">Önemli bulduğun gelen ve giden mesajlar. Yıldızı kaldırınca listeden çıkar.</p>
+        </div>
+    </div>
+
+    <div class="inbox-filter-bar">
+        <div class="inbox-filters" role="tablist">
+            <button type="button" class="inbox-filter active" data-filter="all">Tümü <span class="filter-count">@count</span></button>
+            <button type="button" class="inbox-filter" data-filter="unread">Okunmamış <span class="filter-count">@Model.Count(m => !m.IsRead)</span></button>
+        </div>
+        <div class="inbox-search">
+            <i class="bi bi-search"></i>
+            <input type="search" id="inboxSearch" placeholder="Yıldızlılarda ara" aria-label="Yıldızlılarda ara">
+        </div>
+    </div>
+
+    <section class="inbox-panel" data-remove-on-unstar>
+        <ul class="mail-list" id="mailList">
+            @foreach (var mail in Model)
+            {
+                <li class="mail-item" data-id="@mail.MessageId" data-read="@(mail.IsRead ? "true" : "false")" data-starred="true">
+                    <span class="mail-select direction-icon @(mail.IsIncoming ? "is-in" : "is-out")" title="@(mail.IsIncoming ? "Gelen" : "Giden")">
+                        <i class="bi @(mail.IsIncoming ? "bi-arrow-down-left" : "bi-arrow-up-right")"></i>
+                    </span>
+                    <button type="button" class="mail-star" data-star-id="@mail.MessageId" aria-pressed="true" aria-label="Yıldızı kaldır"><i class="bi bi-star-fill"></i></button>
+
+                    @if (!string.IsNullOrEmpty(mail.ContactImageUrl))
+                    {
+                        <img src="@mail.ContactImageUrl" alt="" class="mail-avatar" style="object-fit:cover;" />
+                    }
+                    else
+                    {
+                        <span class="mail-avatar @MailDisplayHelper.AvatarClass(mail.ContactEmail)">@MailDisplayHelper.Initials(mail.ContactFullName)</span>
+                    }
+
+                    <span class="mail-sender" title="@mail.ContactEmail">
+                        @if (!mail.IsIncoming)
+                        {
+                            <span class="to-label">Kime:</span>
+                        }
+                        @mail.ContactFullName
+                    </span>
+
+                    <a asp-action="MessageDetail" asp-route-id="@mail.MessageId" class="mail-body">
+                        <span class="mail-subject">@mail.Subject</span>
+                        <span class="mail-preview">@mail.Preview</span>
+                    </a>
+
+                    <span class="mail-meta">
+                        @if (!string.IsNullOrEmpty(mail.CategoryName))
+                        {
+                            <span class="mail-label @MailDisplayHelper.LabelClass(mail.CategoryName)"><i class="bi @MailDisplayHelper.LabelIcon(mail.CategoryName)"></i> @mail.CategoryName</span>
+                        }
+                        <time class="mail-date" datetime="@mail.SendDate.ToString("s")" title="@MailDisplayHelper.FullDate(mail.SendDate)">@MailDisplayHelper.FormatDate(mail.SendDate)</time>
+                    </span>
+                </li>
+            }
+        </ul>
+
+        <div class="mail-empty" id="mailEmpty" hidden="@(count > 0)">
+            <i class="bi bi-star"></i>
+            <strong>Yıldızlı mesaj yok</strong>
+            <span>Bir mesajın yanındaki <i class="bi bi-star"></i> ikonuna tıklayarak buraya ekleyebilirsin.</span>
+        </div>
+
+        <div class="inbox-footer">
+            <span><i class="bi bi-arrow-down-left"></i> gelen · <i class="bi bi-arrow-up-right"></i> giden. Yıldızlar sadece sana özeldir; karşı taraf görmez.</span>
+        </div>
+    </section>
+</main>
+
+@section Scripts {
+    <script src="~/js/mail-list.js" asp-append-version="true"></script>
+}

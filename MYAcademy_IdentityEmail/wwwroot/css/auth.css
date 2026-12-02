@@ -252,3 +252,111 @@ body.auth-body {
     .field-row, .pass-rules { grid-template-columns: 1fr; gap: 0; }
     .pass-rules { gap: 6px; }
 }
+
+/* =========================================================
+   CASE 02 — E-posta doğrulama ekranı
+   ========================================================= */
+.eyebrow-sky { color: var(--sky-strong); background: #E6F0F7; }
+
+.verify-badge {
+    width: 64px; height: 64px; border-radius: 18px; margin-bottom: 16px;
+    display: inline-grid; place-items: center; font-size: 30px; color: #fff;
+    background: linear-gradient(135deg, var(--peach-strong), #E8A27C 55%, var(--peach));
+    box-shadow: 0 12px 24px -10px rgba(217, 123, 74, .6);
+}
+
+.code-inputs { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 8px 0 6px; }
+.code-sep { color: var(--text-muted); font-weight: 700; }
+.code-box {
+    width: 54px; height: 62px;
+    text-align: center; font-size: 26px; font-weight: 800; font-family: Consolas, "SF Mono", monospace;
+    color: var(--sage-deep);
+    border: 2px solid var(--border); border-radius: 14px; background: #FDFCFA;
+    outline: none; caret-color: var(--peach-strong);
+    transition: border-color .15s, box-shadow .15s, transform .15s, background .15s;
+}
+.code-box:hover { border-color: #D3CCBE; }
+.code-box:focus { border-color: var(--sage-strong); background: #fff; box-shadow: 0 0 0 4px rgba(77,122,91,.15); transform: translateY(-2px); }
+.code-box.filled { border-color: var(--sage); background: var(--sage-tint); }
+.code-inputs.has-error .code-box { border-color: var(--danger); background: #FFFBFA; }
+.shake { animation: shake .4s; }
+@keyframes shake { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+
+.code-timer { margin: 18px 0 20px; }
+.timer-track { height: 6px; border-radius: 3px; background: #ECE8E0; overflow: hidden; }
+.timer-track span { display: block; height: 100%; width: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--sage), var(--sage-strong)); transition: width 1s linear, background .3s; }
+.timer-text { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.code-timer.is-warning .timer-track span { background: linear-gradient(90deg, #F0C9AE, var(--peach-strong)); }
+.code-timer.is-warning .timer-text { color: var(--peach-strong); font-weight: 600; }
+.code-timer.is-expired .timer-text { color: var(--danger); font-weight: 600; }
+
+.resend-form { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; font-size: 14px; color: var(--text-muted); }
+.btn-resend {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1.5px solid var(--peach); background: var(--peach-soft); color: #A65A32;
+    padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 13px; cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+.btn-resend:hover:not(:disabled) { background: var(--peach); border-color: var(--peach-strong); }
+.btn-resend:disabled { opacity: .6; cursor: not-allowed; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 575.98px) {
+    .code-inputs { gap: 6px; }
+    .code-box { width: 44px; height: 54px; font-size: 22px; }
+}
+
+/* =========================================================
+   CASE 03 — Giriş seçenekleri (Beni hatırla)
+   ========================================================= */
+.login-options { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 18px; flex-wrap: wrap; }
+.remember { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text-2); user-select: none; }
+.remember small { color: var(--text-muted); font-weight: 400; }
+.remember input { position: absolute; opacity: 0; pointer-events: none; }
+.remember .switch {
+    position: relative; width: 38px; height: 22px; border-radius: 999px; flex-shrink: 0;
+    background: #DDD7CB; transition: background .2s;
+}
+.remember .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .2s;
+}
+.remember input:checked + .switch { background: linear-gradient(135deg, #5E8E6B, var(--sage-strong)); }
+.remember input:checked + .switch::after { transform: translateX(16px); }
+.remember input:focus-visible + .switch { box-shadow: 0 0 0 4px rgba(77,122,91,.18); }
+.secure-note { font-size: 12px; color: var(--sky-strong); background: #E6F0F7; padding: 4px 10px; border-radius: 999px; font-weight: 600; }
+
+/* =========================================================
+   CASE 13 — Şifre sıfırlama ekranları
+   ========================================================= */
+.forgot-link { font-size: 13px; font-weight: 600; color: var(--peach-strong); display: inline-flex; align-items: center; gap: 5px; }
+.forgot-link:hover { color: #B95F33; text-decoration: underline; }
+
+.badge-key    { background: linear-gradient(135deg, #E0B44C, #D99A2B 55%, #F2D48A); box-shadow: 0 12px 24px -10px rgba(217,154,43,.6); }
+.badge-mail   { background: linear-gradient(135deg, var(--sage-strong), #6E9C7A 55%, var(--sage)); box-shadow: 0 12px 24px -10px rgba(77,122,91,.6); }
+.badge-shield { background: linear-gradient(135deg, var(--sky-strong), #5E8FB0 55%, var(--sky)); box-shadow: 0 12px 24px -10px rgba(63,111,143,.6); }
+.badge-danger { background: linear-gradient(135deg, #C0473A, #D9695C 55%, #F2B2A9); box-shadow: 0 12px 24px -10px rgba(192,71,58,.6); }
+
+.reset-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 20px; }
+.reset-steps div {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+    padding: 12px 8px; border-radius: 12px; background: var(--sage-tint); font-size: 12px; color: var(--text-2); font-weight: 500;
+}
+.reset-steps span {
+    width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--sage-strong); color: #fff; font-weight: 700; font-size: 12px;
+}
+.reset-steps div:nth-child(2) { background: var(--peach-soft); }
+.reset-steps div:nth-child(2) span { background: var(--peach-strong); }
+.reset-steps div:nth-child(3) { background: #E6F0F7; }
+.reset-steps div:nth-child(3) span { background: var(--sky-strong); }
+
+.confirm-list { list-style: none; padding: 0; margin: 0 0 22px; display: grid; gap: 10px; }
+.confirm-list li {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px;
+    background: #FDFCFA; border: 1px solid var(--border); font-size: 13.5px; color: var(--text-2);
+}
+.confirm-list i { font-size: 18px; color: var(--sage-strong); }
+a.btn-auth { text-decoration: none; }
+a.btn-auth:hover { color: #fff; }
+
+@media (max-width: 575.98px) { .reset-steps { grid-template-columns: 1fr; } }

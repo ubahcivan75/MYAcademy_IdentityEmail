@@ -361,3 +361,6 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Case 12 — Kullanıcıların yüklediği profil fotoğrafları git'e gitmesin
+**/wwwroot/uploads/

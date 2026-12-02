@@ -1,0 +1,259 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    Layout = "~/Views/MessageLayout/Index.cshtml";
+    var c = Model.Counts;
+    var hour = DateTime.Now.Hour;
+    var greeting = hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
+    var maxLabel = Math.Max(1, Model.Labels.Count == 0 ? 1 : Model.Labels.Max(l => l.Count));
+    var busiest = Model.BusiestDay;
+
+    // Grafik verisi sunucudan JSON olarak gelir (statik veri YOK)
+    var chartJson = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        labels = Model.Traffic.Select(t => t.Label),
+        dates = Model.Traffic.Select(t => t.Date.ToString("d MMMM dddd", MailDisplayHelper.Tr)),
+        incoming = Model.Traffic.Select(t => t.Incoming),
+        outgoing = Model.Traffic.Select(t => t.Outgoing)
+    });
+}
+
+<main class="inbox-container dashboard">
+
+    <!-- ===== Karşılama ===== -->
+    <section class="dash-hero">
+        <div>
+            <h1>@greeting, @Model.FirstName 👋</h1>
+            <p>
+                @if (c.Unread > 0)
+                {
+                    <text>Okunmayı bekleyen <a asp-controller="Message" asp-action="Inbox"><strong>@c.Unread mesajın</strong></a> var.</text>
+                }
+                else
+                {
+                    <text>Harika! Okunmamış mesajın yok ✨</text>
+                }
+                @if (c.TodayIncoming > 0)
+                {
+                    <text> Bugün <strong>@c.TodayIncoming</strong> yeni mesaj geldi.</text>
+                }
+            </p>
+        </div>
+        <a asp-controller="Message" asp-action="CreateMessage" class="btn-new-mail"><i class="bi bi-pencil-square"></i> Yeni Mesaj</a>
+    </section>
+
+    <!-- ===== Sayılar ===== -->
+    <section class="dash-tiles">
+        <a asp-controller="Message" asp-action="Inbox" class="dash-tile tile-sage">
+            <span class="tile-icon"><i class="bi bi-inbox-fill"></i></span>
+            <span class="tile-value">@c.Inbox</span>
+            <span class="tile-label">Gelen</span>
+        </a>
+        <a asp-controller="Message" asp-action="Sendbox" class="dash-tile tile-sky">
+            <span class="tile-icon"><i class="bi bi-send-fill"></i></span>
+            <span class="tile-value">@c.Sent</span>
+            <span class="tile-label">Gönderilen</span>
+        </a>
+        <a asp-controller="Message" asp-action="Inbox" class="dash-tile tile-peach">
+            <span class="tile-icon"><i class="bi bi-envelope-exclamation-fill"></i></span>
+            <span class="tile-value">@c.Unread</span>
+            <span class="tile-label">Okunmamış</span>
+        </a>
+        <a asp-controller="Message" asp-action="Starred" class="dash-tile tile-gold">
+            <span class="tile-icon"><i class="bi bi-star-fill"></i></span>
+            <span class="tile-value">@c.Starred</span>
+            <span class="tile-label">Yıldızlı</span>
+        </a>
+        <a asp-controller="Message" asp-action="Drafts" class="dash-tile tile-lilac">
+            <span class="tile-icon"><i class="bi bi-file-earmark-text-fill"></i></span>
+            <span class="tile-value">@c.Drafts</span>
+            <span class="tile-label">Taslak</span>
+        </a>
+        <a asp-controller="Message" asp-action="Trash" class="dash-tile tile-rose">
+            <span class="tile-icon"><i class="bi bi-trash3-fill"></i></span>
+            <span class="tile-value">@c.Trash</span>
+            <span class="tile-label">Silinen</span>
+        </a>
+    </section>
+
+    <div class="dash-grid">
+
+        <!-- ===== Son 7 gün trafiği ===== -->
+        <section class="dash-card dash-chart-card">
+            <header class="dash-card-head">
+                <div>
+                    <h2>Son 7 günlük mesaj trafiği</h2>
+                    <p>
+                        <span class="legend-dot" style="--c:#4D9A62"></span> Gelen <strong>@Model.WeekIncoming</strong>
+                        <span class="legend-dot ms-3" style="--c:#2F6FA6"></span> Giden <strong>@Model.WeekOutgoing</strong>
+                        @if (busiest != null)
+                        {
+                            <span class="busiest ms-3"><i class="bi bi-lightning-charge-fill"></i> En yoğun gün: @busiest.Date.ToString("dddd", MailDisplayHelper.Tr)</span>
+                        }
+                    </p>
+                </div>
+                <button type="button" class="btn-soft-sm" id="toggleTable" aria-expanded="false" aria-controls="trafficTable">
+                    <i class="bi bi-table"></i> Tablo
+                </button>
+            </header>
+
+            <div class="chart-wrap">
+                <canvas id="trafficChart" role="img" aria-label="Son 7 günde gelen ve giden mesaj sayıları"></canvas>
+                @if (Model.WeekIncoming + Model.WeekOutgoing == 0)
+                {
+                    <div class="chart-empty"><i class="bi bi-graph-up"></i> Son 7 günde mesaj trafiği yok.</div>
+                }
+            </div>
+
+            <!-- Erişilebilirlik: aynı verinin tablo hali -->
+            <table class="traffic-table" id="trafficTable" hidden>
+                <thead><tr><th>Gün</th><th>Gelen</th><th>Giden</th><th>Toplam</th></tr></thead>
+                <tbody>
+                    @foreach (var t in Model.Traffic)
+                    {
+                        <tr>
+                            <td>@t.Date.ToString("d MMMM dddd", MailDisplayHelper.Tr)</td>
+                            <td>@t.Incoming</td>
+                            <td>@t.Outgoing</td>
+                            <td><strong>@(t.Incoming + t.Outgoing)</strong></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+
+        <!-- ===== Okunma oranı ===== -->
+        <section class="dash-card read-card">
+            <header class="dash-card-head"><div><h2>Okunma oranı</h2><p>Gelen kutundaki mesajlar</p></div></header>
+            <div class="read-ring" style="--p:@c.ReadPercent" role="img" aria-label="Okunma oranı yüzde @c.ReadPercent">
+                <div class="read-ring-inner">
+                    <strong>%@c.ReadPercent</strong>
+                    <span>okundu</span>
+                </div>
+            </div>
+            <div class="read-legend">
+                <div><span class="legend-dot" style="--c:var(--sage-strong)"></span> Okunan <strong>@c.Read</strong></div>
+                <div><span class="legend-dot" style="--c:#E3DED3"></span> Okunmamış <strong>@c.Unread</strong></div>
+            </div>
+        </section>
+
+        <!-- ===== Etiket dağılımı ===== -->
+        <section class="dash-card">
+            <header class="dash-card-head"><div><h2>Etiket dağılımı</h2><p>Gelen ve giden mesajlarının etiketleri</p></div></header>
+            <ul class="label-bars">
+                @foreach (var l in Model.Labels)
+                {
+                    var pct = (int)Math.Round(l.Count * 100.0 / maxLabel);
+                    <li>
+                        <a asp-controller="Message" asp-action="Label" asp-route-id="@l.Id" class="label-bar-row" title="@l.Name: @l.Count mesaj">
+                            <span class="label-dot @MailDisplayHelper.LabelClass(l.Name)"><i class="bi @MailDisplayHelper.LabelIcon(l.Name)"></i></span>
+                            <span class="label-bar-name">@l.Name</span>
+                            <span class="label-bar-track"><span class="label-bar-fill @MailDisplayHelper.LabelClass(l.Name)" style="width:@(l.Count == 0 ? 0 : Math.Max(4, pct))%"></span></span>
+                            <span class="label-bar-count">@l.Count</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+
+        <!-- ===== Son gelen mesajlar ===== -->
+        <section class="dash-card">
+            <header class="dash-card-head">
+                <div><h2>Son gelen mesajlar</h2><p>Gelen kutundaki en yeni 5 mesaj</p></div>
+                <a asp-controller="Message" asp-action="Inbox" class="btn-soft-sm">Tümü <i class="bi bi-arrow-right"></i></a>
+            </header>
+            @if (Model.RecentMessages.Count == 0)
+            {
+                <div class="chart-empty static"><i class="bi bi-inbox"></i> Henüz gelen mesajın yok.</div>
+            }
+            <ul class="recent-list">
+                @foreach (var m in Model.RecentMessages)
+                {
+                    <li>
+                        <a asp-controller="Message" asp-action="MessageDetail" asp-route-id="@m.MessageId" class="recent-item @(m.IsRead ? "" : "is-unread")">
+                            @if (!string.IsNullOrEmpty(m.ContactImageUrl))
+                            {
+                                <img src="@m.ContactImageUrl" alt="" class="mail-avatar" style="object-fit:cover;" />
+                            }
+                            else
+                            {
+                                <span class="mail-avatar @MailDisplayHelper.AvatarClass(m.ContactEmail)">@MailDisplayHelper.Initials(m.ContactFullName)</span>
+                            }
+                            <span class="recent-text">
+                                <strong>@m.ContactFullName</strong>
+                                <span>@m.Subject</span>
+                            </span>
+                            <span class="recent-meta">
+                                @if (m.IsStarred)
+                                {
+                                    <i class="bi bi-star-fill text-warning"></i>
+                                }
+                                @if (!m.IsRead)
+                                {
+                                    <span class="unread-pill">Yeni</span>
+                                }
+                                <time title="@MailDisplayHelper.FullDate(m.SendDate)">@MailDisplayHelper.FormatDate(m.SendDate)</time>
+                            </span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+    </div>
+</main>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            const data = @Html.Raw(chartJson);
+            const IN = '#4D9A62', OUT = '#2F6FA6';       // Renk körlüğü testinden geçmiş ikili
+            const css = getComputedStyle(document.documentElement);
+            const muted = css.getPropertyValue('--text-muted').trim() || '#8A857B';
+            const grid = '#EEEAE2';
+
+            new Chart(document.getElementById('trafficChart'), {
+                type: 'bar',
+                data: {
+                    labels: data.labels,
+                    datasets: [
+                        { label: 'Gelen', data: data.incoming, backgroundColor: IN, hoverBackgroundColor: '#3E8553', borderRadius: 4, borderSkipped: 'bottom', borderColor: '#fff', borderWidth: { left: 2, right: 2 }, maxBarThickness: 26 },
+                        { label: 'Giden', data: data.outgoing, backgroundColor: OUT, hoverBackgroundColor: '#255C8C', borderRadius: 4, borderSkipped: 'bottom', borderColor: '#fff', borderWidth: { left: 2, right: 2 }, maxBarThickness: 26 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },   // Gün sütununun her yerinde ipucu
+                    plugins: {
+                        legend: { display: false },                     // Lejant başlıkta, sayılarla birlikte
+                        tooltip: {
+                            backgroundColor: '#2A2925', padding: 10, cornerRadius: 8, boxPadding: 4,
+                            titleFont: { weight: '600' },
+                            callbacks: {
+                                title: items => data.dates[items[0].dataIndex],
+                                footer: items => 'Toplam: ' + items.reduce((s, i) => s + i.parsed.y, 0)
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, border: { display: false }, ticks: { color: muted, font: { size: 12 } } },
+                        y: {
+                            beginAtZero: true, border: { display: false },
+                            grid: { color: grid }, ticks: { color: muted, precision: 0, font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+
+            // Tablo görünümü aç / kapat
+            const btn = document.getElementById('toggleTable');
+            const table = document.getElementById('trafficTable');
+            btn.addEventListener('click', () => {
+                table.hidden = !table.hidden;
+                btn.setAttribute('aria-expanded', String(!table.hidden));
+                btn.innerHTML = table.hidden ? '<i class="bi bi-table"></i> Tablo' : '<i class="bi bi-bar-chart"></i> Grafik altında tablo';
+            });
+        })();
+    </script>
+}

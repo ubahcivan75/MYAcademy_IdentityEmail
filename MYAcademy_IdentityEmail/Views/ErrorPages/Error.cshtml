@@ -1,0 +1,113 @@
+@model ErrorPageViewModel
+@{
+    Layout = null;   // Hata sayfaları sidebar/navbar'sız, kendi başına (veritabanına ihtiyaç duymaz)
+    var digits = Model.Digits;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>@Model.StatusCode · @Model.Title — Postane</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="~/css/error.css" rel="stylesheet" asp-append-version="true">
+</head>
+<body class="theme-@Model.Theme">
+
+    <div class="blob blob-a"></div>
+    <div class="blob blob-b"></div>
+
+    <div class="error-page">
+
+        <a href="@Url.Action("Index", "Home")" class="brand" aria-label="Postane ana sayfa">
+            <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+                <rect width="32" height="32" rx="8" fill="#4D7A5B" />
+                <rect x="7.5" y="10" width="17" height="12.5" rx="2" fill="none" stroke="#FFFFFF" stroke-width="1.8" />
+                <path d="M8.5 11.5 L16 17 L23.5 11.5" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="24.5" cy="9.5" r="3.5" fill="#F0C9AE" stroke="#4D7A5B" stroke-width="1.5" />
+            </svg>
+            <span class="brand-name">Postane<span class="brand-tagline">Kurumsal E-posta</span></span>
+        </a>
+
+        <main class="error-content">
+
+            <!-- 4 [ikon] 4 · 4 [ikon] 3 · 5 [ikon] 0 … ortadaki rakamın yerine ikon -->
+            <div class="error-code" aria-hidden="true">
+                @if (digits.Length == 3)
+                {
+                    <span>@digits[0]</span>
+                    <span class="error-code-icon"><i class="bi @Model.Icon"></i></span>
+                    <span>@digits[2]</span>
+                }
+                else
+                {
+                    <span class="error-code-icon"><i class="bi @Model.Icon"></i></span>
+                }
+            </div>
+
+            <span class="error-label">Hata @Model.StatusCode</span>
+            <h1 class="error-title">@Model.Title</h1>
+            <p class="error-text">@Model.Message</p>
+
+            @if (Model.StatusCode == 404 && !string.IsNullOrEmpty(Model.OriginalPath))
+            {
+                <p class="error-path"><i class="bi bi-link-45deg"></i> <code>@Model.OriginalPath</code></p>
+            }
+
+            <div class="error-actions">
+                @foreach (var a in Model.Actions)
+                {
+                    <a href="@a.Url" class="@(a.Primary ? "btn-primary-app" : "btn-outline-app")">
+                        <i class="bi @a.Icon"></i> @a.Text
+                    </a>
+                }
+            </div>
+
+            <button type="button" class="back-link" id="backButton">
+                <i class="bi bi-arrow-left"></i> Önceki sayfaya dön
+            </button>
+
+            @if (Model.Tips.Count > 0)
+            {
+                <ul class="error-tips">
+                    @foreach (var tip in Model.Tips)
+                    {
+                        <li><i class="bi bi-lightbulb"></i> @tip</li>
+                    }
+                </ul>
+            }
+
+            @if (Model.IsAuthenticated && Model.StatusCode is 404 or 403)
+            {
+                <nav class="helpful-links" aria-labelledby="helpfulTitle">
+                    <h2 class="helpful-title" id="helpfulTitle">Şunlar işine yarayabilir</h2>
+                    <ul class="helpful-list">
+                        <li><a asp-controller="Message" asp-action="CreateMessage"><i class="bi bi-pencil-square"></i>Yeni Mesaj</a></li>
+                        <li><a asp-controller="Message" asp-action="Sendbox"><i class="bi bi-send"></i>Gönderilenler</a></li>
+                        <li><a asp-controller="Message" asp-action="Trash"><i class="bi bi-trash3"></i>Çöp Kutusu</a></li>
+                        <li><a asp-controller="Profile" asp-action="Index"><i class="bi bi-person"></i>Profilim</a></li>
+                    </ul>
+                </nav>
+            }
+
+            @if (Model.StatusCode >= 500)
+            {
+                <p class="error-trace">Hata kodu: <code>@Model.RequestId</code></p>
+            }
+        </main>
+
+        <p class="error-footer">© @DateTime.Now.Year Postane · Kurumsal E-posta Yönetim Sistemi</p>
+    </div>
+
+    <script>
+        // Geçmişte önceki sayfa varsa oraya dön, yoksa butonu gizle
+        const backButton = document.getElementById('backButton');
+        if (window.history.length > 1) backButton.addEventListener('click', () => window.history.back());
+        else backButton.hidden = true;
+    </script>
+</body>
+</html>

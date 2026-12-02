@@ -1,0 +1,45 @@
+@model List<MYAcademy_IdentityEmail.Models.LabelOption>
+@*
+    CASE 11 — "Etiketle" açılır menüsü.
+    Bir <form> içinde kullanılır: her seçenek formu ChangeLabel action'ına
+    name="categoryId" değeriyle gönderir. Seçili mesajlar formdaki "ids" alanlarından gelir.
+    ViewData["LabelMenuBulk"] = true → toolbar ikonu (seçim yokken soluk)
+    ViewData["LabelMenuCurrent"] = mevcut etiket adı (işaretlenir)
+*@
+@{
+    bool bulk = ViewData["LabelMenuBulk"] as bool? ?? false;
+    var current = ViewData["LabelMenuCurrent"] as string;
+}
+<div class="dropdown label-menu">
+    @if (bulk)
+    {
+        <button type="button" class="icon-btn bulk-action" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'
+                aria-expanded="false" aria-label="Etiketle" title="Etiketle">
+            <i class="bi bi-tags"></i>
+        </button>
+    }
+    else
+    {
+        <button type="button" class="detail-action act-label" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">
+            <i class="bi bi-tags-fill"></i> Etiketi değiştir
+        </button>
+    }
+    <ul class="dropdown-menu label-dropdown">
+        <li><h6 class="dropdown-header">Etiket seç</h6></li>
+        @foreach (var label in Model)
+        {
+            var isCurrent = string.Equals(label.Name, current, StringComparison.OrdinalIgnoreCase);
+            <li>
+                <button type="submit" formaction="@Url.Action("ChangeLabel", "Message")" name="categoryId" value="@label.Id"
+                        class="dropdown-item label-option @(isCurrent ? "is-current" : "")">
+                    <span class="label-dot @MailDisplayHelper.LabelClass(label.Name)"><i class="bi @MailDisplayHelper.LabelIcon(label.Name)"></i></span>
+                    @label.Name
+                    @if (isCurrent)
+                    {
+                        <i class="bi bi-check2 ms-auto"></i>
+                    }
+                </button>
+            </li>
+        }
+    </ul>
+</div>

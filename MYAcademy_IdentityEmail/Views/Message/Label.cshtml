@@ -1,0 +1,111 @@
+@model LabelViewModel
+@{
+    ViewData["Title"] = Model.Label.Name;
+    Layout = "~/Views/MessageLayout/Index.cshtml";
+    var count = Model.Messages.Count;
+    var labelClass = MailDisplayHelper.LabelClass(Model.Label.Name);
+}
+
+<main class="inbox-container label-page">
+
+    <div class="inbox-header">
+        <div>
+            <h1 class="inbox-title">
+                <span class="label-hero @labelClass"><i class="bi @MailDisplayHelper.LabelIcon(Model.Label.Name)"></i></span>
+                @Model.Label.Name
+                <span class="inbox-stat"><span>@count</span> mesaj</span>
+            </h1>
+            <p class="inbox-subtitle">“@Model.Label.Name” etiketini verdiğin gelen ve giden mesajlar. Etiketler sadece sana özeldir.</p>
+        </div>
+    </div>
+
+    <!-- Diğer etiketlere hızlı geçiş -->
+    <div class="label-switcher">
+        @foreach (var l in Model.Labels)
+        {
+            <a asp-action="Label" asp-route-id="@l.Id" class="label-chip-link @MailDisplayHelper.LabelClass(l.Name) @(l.Id == Model.Label.Id ? "is-active" : "")">
+                <i class="bi @MailDisplayHelper.LabelIcon(l.Name)"></i> @l.Name
+            </a>
+        }
+    </div>
+
+    <div class="inbox-filter-bar">
+        <div class="inbox-filters" role="tablist">
+            <button type="button" class="inbox-filter active" data-filter="all">Tümü <span class="filter-count">@count</span></button>
+            <button type="button" class="inbox-filter" data-filter="unread">Okunmamış <span class="filter-count">@Model.Messages.Count(m => !m.IsRead)</span></button>
+            <button type="button" class="inbox-filter" data-filter="starred"><i class="bi bi-star-fill text-warning"></i> Yıldızlı <span class="filter-count" data-count="starred">@Model.Messages.Count(m => m.IsStarred)</span></button>
+        </div>
+        <div class="inbox-search">
+            <i class="bi bi-search"></i>
+            <input type="search" id="inboxSearch" placeholder="Bu etikette ara" aria-label="Bu etikette ara">
+        </div>
+    </div>
+
+    <form asp-action="ChangeLabel" method="post" id="bulkForm" class="inbox-panel">
+        <input type="hidden" name="returnTo" value="Label" />
+        <input type="hidden" name="labelId" value="@Model.Label.Id" />
+
+        <div class="inbox-toolbar" id="inboxToolbar">
+            <input class="form-check-input" type="checkbox" id="selectAll" data-bs-toggle="tooltip" data-bs-title="Tümünü seç" aria-label="Tümünü seç">
+            <span class="toolbar-divider"></span>
+            <partial name="_LabelMenu" model="Model.Labels" view-data='new ViewDataDictionary(ViewData) { ["LabelMenuBulk"] = true, ["LabelMenuCurrent"] = Model.Label.Name }' />
+            <span class="selection-info" id="selectionInfo"></span>
+            <div class="toolbar-pagination"><span>@count mesaj</span></div>
+        </div>
+
+        <ul class="mail-list" id="mailList">
+            @foreach (var mail in Model.Messages)
+            {
+                <li class="mail-item" data-id="@mail.MessageId" data-read="@(mail.IsRead ? "true" : "false")" data-starred="@(mail.IsStarred ? "true" : "false")">
+                    <label class="mail-select"><input class="form-check-input mail-check" type="checkbox" name="ids" value="@mail.MessageId" aria-label="Mesajı seç"></label>
+                    <button type="button" class="mail-star" data-star-id="@mail.MessageId" aria-pressed="@(mail.IsStarred ? "true" : "false")" aria-label="Yıldızla"><i class="bi @(mail.IsStarred ? "bi-star-fill" : "bi-star")"></i></button>
+
+                    @if (!string.IsNullOrEmpty(mail.ContactImageUrl))
+                    {
+                        <img src="@mail.ContactImageUrl" alt="" class="mail-avatar" style="object-fit:cover;" />
+                    }
+                    else
+                    {
+                        <span class="mail-avatar @MailDisplayHelper.AvatarClass(mail.ContactEmail)">@MailDisplayHelper.Initials(mail.ContactFullName)</span>
+                    }
+
+                    <span class="mail-sender" title="@mail.ContactEmail">
+                        <i class="bi @(mail.IsIncoming ? "bi-arrow-down-left dir-in" : "bi-arrow-up-right dir-out")" title="@(mail.IsIncoming ? "Gelen" : "Giden")"></i>
+                        @if (!mail.IsIncoming)
+                        {
+                            <span class="to-label">Kime:</span>
+                        }
+                        @mail.ContactFullName
+                    </span>
+
+                    <a asp-action="MessageDetail" asp-route-id="@mail.MessageId" class="mail-body">
+                        <span class="mail-subject">@mail.Subject</span>
+                        <span class="mail-preview">@mail.Preview</span>
+                    </a>
+
+                    <span class="mail-meta">
+                        @if (!mail.IsRead)
+                        {
+                            <span class="unread-pill">Yeni</span>
+                        }
+                        <time class="mail-date" datetime="@mail.SendDate.ToString("s")" title="@MailDisplayHelper.FullDate(mail.SendDate)">@MailDisplayHelper.FormatDate(mail.SendDate)</time>
+                    </span>
+                </li>
+            }
+        </ul>
+
+        <div class="mail-empty" id="mailEmpty" hidden="@(count > 0)">
+            <i class="bi @MailDisplayHelper.LabelIcon(Model.Label.Name)"></i>
+            <strong>Bu etikette mesaj yok</strong>
+            <span>Bir mesajı açıp “Etiketi değiştir” ile ya da listelerdeki <i class="bi bi-tags"></i> menüsüyle etiketleyebilirsin.</span>
+        </div>
+
+        <div class="inbox-footer">
+            <span><i class="bi bi-arrow-down-left"></i> gelen · <i class="bi bi-arrow-up-right"></i> giden · Karşı taraf kendi etiketini görür.</span>
+        </div>
+    </form>
+</main>
+
+@section Scripts {
+    <script src="~/js/mail-list.js" asp-append-version="true"></script>
+}

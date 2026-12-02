@@ -1,0 +1,284 @@
+@model ProfilePageViewModel
+@{
+    ViewData["Title"] = "Profilim";
+    Layout = "~/Views/MessageLayout/Index.cshtml";
+    var fullName = $"{Model.Profile.Name} {Model.Profile.Surname}".Trim();
+    bool openSecurity = (ViewData["OpenSection"] as string) == "security";
+    bool HasError(string key) => ViewData.ModelState[key]?.Errors.Count > 0;
+}
+
+<main class="inbox-container profile-page">
+
+    <!-- ===== Kapak + kimlik kartı ===== -->
+    <section class="profile-hero">
+        <div class="profile-cover"></div>
+        <div class="profile-identity">
+            <div class="profile-avatar-wrap">
+                @if (!string.IsNullOrEmpty(Model.ImageUrl))
+                {
+                    <img src="@Model.ImageUrl" alt="Profil fotoğrafı" class="profile-avatar" id="avatarPreview" />
+                }
+                else
+                {
+                    <span class="profile-avatar profile-avatar-initials @MailDisplayHelper.AvatarClass(Model.Email)" id="avatarInitials">@MailDisplayHelper.Initials(fullName)</span>
+                    <img src="" alt="" class="profile-avatar d-none" id="avatarPreview" />
+                }
+                <label for="photoInput" class="avatar-edit" data-bs-toggle="tooltip" data-bs-title="Fotoğrafı değiştir">
+                    <i class="bi bi-camera-fill"></i>
+                </label>
+            </div>
+
+            <div class="profile-names">
+                <h1>@fullName</h1>
+                <div class="profile-sub">
+                    <span><i class="bi bi-at"></i>@Model.Profile.UserName</span>
+                    <span><i class="bi bi-envelope"></i>@Model.Email</span>
+                    @if (Model.EmailConfirmed)
+                    {
+                        <span class="verified"><i class="bi bi-patch-check-fill"></i> Doğrulanmış</span>
+                    }
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.Profile.Description))
+                {
+                    <p class="profile-bio">@Model.Profile.Description</p>
+                }
+            </div>
+
+            <div class="profile-stats">
+                <a asp-controller="Message" asp-action="Inbox" class="stat stat-sage"><strong>@Model.InboxCount</strong><span>Gelen</span></a>
+                <a asp-controller="Message" asp-action="Sendbox" class="stat stat-sky"><strong>@Model.SentCount</strong><span>Gönderilen</span></a>
+                <a asp-controller="Message" asp-action="Starred" class="stat stat-gold"><strong>@Model.StarredCount</strong><span>Yıldızlı</span></a>
+                <a asp-controller="Message" asp-action="Drafts" class="stat stat-peach"><strong>@Model.DraftCount</strong><span>Taslak</span></a>
+            </div>
+        </div>
+    </section>
+
+    <div class="profile-grid">
+
+        <!-- ===== Profil bilgileri ===== -->
+        <section class="profile-card" id="info">
+            <header class="profile-card-head">
+                <span class="head-icon icon-sage"><i class="bi bi-person-vcard"></i></span>
+                <div>
+                    <h2>Profil Bilgileri</h2>
+                    <p>Adın, kullanıcı adın, hakkında yazısı ve fotoğrafın.</p>
+                </div>
+            </header>
+
+            <form asp-action="Index" method="post" enctype="multipart/form-data" id="profileForm" novalidate>
+                @if (ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+                {
+                    <div class="compose-alert mx-0 mb-3">@string.Join(" ", ViewData.ModelState[string.Empty]!.Errors.Select(e => e.ErrorMessage))</div>
+                }
+
+                <!-- Fotoğraf -->
+                <div class="photo-row @(HasError("Profile.Photo") ? "has-error" : "")">
+                    <input asp-for="Profile.Photo" type="file" id="photoInput" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="d-none" />
+                    <label for="photoInput" class="btn-soft"><i class="bi bi-upload"></i> Fotoğraf seç</label>
+                    <span class="photo-name" id="photoName">JPG, PNG veya WEBP · en fazla 2 MB</span>
+                    @if (!string.IsNullOrEmpty(Model.ImageUrl))
+                    {
+                        <button type="submit" formaction="@Url.Action("RemovePhoto")" formnovalidate class="btn-text-danger" id="removePhotoBtn">
+                            <i class="bi bi-x-circle"></i> Kaldır
+                        </button>
+                    }
+                </div>
+                <span asp-validation-for="Profile.Photo" class="pf-error"></span>
+
+                <div class="pf-row">
+                    <div class="pf-field">
+                        <label asp-for="Profile.Name"></label>
+                        <input asp-for="Profile.Name" class="pf-input @(HasError("Profile.Name") ? "is-invalid" : "")" autocomplete="given-name" />
+                        <span asp-validation-for="Profile.Name" class="pf-error"></span>
+                    </div>
+                    <div class="pf-field">
+                        <label asp-for="Profile.Surname"></label>
+                        <input asp-for="Profile.Surname" class="pf-input @(HasError("Profile.Surname") ? "is-invalid" : "")" autocomplete="family-name" />
+                        <span asp-validation-for="Profile.Surname" class="pf-error"></span>
+                    </div>
+                </div>
+
+                <div class="pf-field">
+                    <label asp-for="Profile.UserName"></label>
+                    <div class="pf-input-icon">
+                        <i class="bi bi-at"></i>
+                        <input asp-for="Profile.UserName" class="pf-input @(HasError("Profile.UserName") ? "is-invalid" : "")" autocomplete="username" spellcheck="false" />
+                    </div>
+                    <span asp-validation-for="Profile.UserName" class="pf-error"></span>
+                </div>
+
+                <div class="pf-field">
+                    <label>E-posta</label>
+                    <div class="pf-input-icon">
+                        <i class="bi bi-envelope"></i>
+                        <input type="email" value="@Model.Email" class="pf-input" disabled />
+                    </div>
+                    <small class="pf-hint"><i class="bi bi-info-circle"></i> Mesajlar e-posta adresine bağlı olduğu için e-posta değiştirilemez.</small>
+                </div>
+
+                <div class="pf-field">
+                    <label asp-for="Profile.Description"></label>
+                    <textarea asp-for="Profile.Description" rows="3" maxlength="300" class="pf-input" placeholder="Kendinden kısaca bahset…" id="bioInput"></textarea>
+                    <div class="d-flex justify-content-between">
+                        <span asp-validation-for="Profile.Description" class="pf-error"></span>
+                        <small class="pf-hint ms-auto" id="bioCounter">0 / 300</small>
+                    </div>
+                </div>
+
+                <div class="pf-actions">
+                    <button type="submit" class="btn-send" id="saveProfileBtn"><i class="bi bi-check2-circle"></i><span>Değişiklikleri kaydet</span></button>
+                </div>
+            </form>
+        </section>
+
+        <!-- ===== Güvenlik: şifre değiştir ===== -->
+        <section class="profile-card @(openSecurity ? "is-focused" : "")" id="security">
+            <header class="profile-card-head">
+                <span class="head-icon icon-peach"><i class="bi bi-shield-lock"></i></span>
+                <div>
+                    <h2>Şifre Değiştir</h2>
+                    <p>Güçlü bir şifre seç; değiştirince diğer cihazlardaki oturumların kapanır.</p>
+                </div>
+            </header>
+
+            <form asp-action="ChangePassword" method="post" id="passwordForm" novalidate autocomplete="off">
+                <div class="pf-field">
+                    <label asp-for="Password.CurrentPassword"></label>
+                    <div class="pf-input-icon">
+                        <i class="bi bi-lock"></i>
+                        <input asp-for="Password.CurrentPassword" class="pf-input @(HasError("Password.CurrentPassword") ? "is-invalid" : "")" autocomplete="current-password" />
+                        <button type="button" class="toggle-pass" data-toggle-password="Password_CurrentPassword" aria-label="Şifreyi göster"><i class="bi bi-eye"></i></button>
+                    </div>
+                    <span asp-validation-for="Password.CurrentPassword" class="pf-error"></span>
+                </div>
+
+                <div class="pf-field">
+                    <label asp-for="Password.NewPassword"></label>
+                    <div class="pf-input-icon">
+                        <i class="bi bi-key"></i>
+                        <input asp-for="Password.NewPassword" class="pf-input @(HasError("Password.NewPassword") ? "is-invalid" : "")" autocomplete="new-password" />
+                        <button type="button" class="toggle-pass" data-toggle-password="Password_NewPassword" aria-label="Şifreyi göster"><i class="bi bi-eye"></i></button>
+                    </div>
+                    <span asp-validation-for="Password.NewPassword" class="pf-error"></span>
+
+                    <div class="strength" id="strength" data-level="0">
+                        <div class="strength-bar"><span></span><span></span><span></span><span></span></div>
+                        <div class="strength-label"><span>Şifre gücü</span><strong id="strengthText">—</strong></div>
+                    </div>
+                    <ul class="pass-rules">
+                        <li data-rule="length"><i class="bi bi-circle"></i>En az 8 karakter</li>
+                        <li data-rule="upper"><i class="bi bi-circle"></i>Bir büyük harf</li>
+                        <li data-rule="lower"><i class="bi bi-circle"></i>Bir küçük harf</li>
+                        <li data-rule="digit"><i class="bi bi-circle"></i>Bir rakam</li>
+                        <li data-rule="special"><i class="bi bi-circle"></i>Bir özel karakter</li>
+                        <li data-rule="unique"><i class="bi bi-circle"></i>4 farklı karakter</li>
+                    </ul>
+                </div>
+
+                <div class="pf-field">
+                    <label asp-for="Password.ConfirmNewPassword"></label>
+                    <div class="pf-input-icon">
+                        <i class="bi bi-shield-check"></i>
+                        <input asp-for="Password.ConfirmNewPassword" class="pf-input @(HasError("Password.ConfirmNewPassword") ? "is-invalid" : "")" autocomplete="new-password" />
+                    </div>
+                    <span asp-validation-for="Password.ConfirmNewPassword" class="pf-error"></span>
+                </div>
+
+                <div class="pf-actions">
+                    <button type="submit" class="btn-peach" id="savePasswordBtn"><i class="bi bi-arrow-repeat"></i><span>Şifreyi değiştir</span></button>
+                </div>
+            </form>
+        </section>
+    </div>
+</main>
+
+@section Scripts {
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js"></script>
+    <script>
+        (function () {
+            // ---- Fotoğraf önizleme ----
+            const input = document.getElementById('photoInput');
+            const preview = document.getElementById('avatarPreview');
+            const initials = document.getElementById('avatarInitials');
+            const photoName = document.getElementById('photoName');
+            input.addEventListener('change', () => {
+                const file = input.files[0];
+                if (!file) return;
+                if (file.size > 2 * 1024 * 1024) {
+                    alert('Fotoğraf en fazla 2 MB olabilir.');
+                    input.value = '';
+                    return;
+                }
+                preview.src = URL.createObjectURL(file);
+                preview.classList.remove('d-none');
+                initials?.classList.add('d-none');
+                photoName.textContent = file.name + ' · kaydetmeyi unutma';
+                photoName.classList.add('is-pending');
+            });
+
+            // Kamera ikonundan seçilirse de formdaki input kullanılır (aynı id)
+            document.getElementById('removePhotoBtn')?.addEventListener('click', e => {
+                if (!confirm('Profil fotoğrafın kaldırılsın mı?')) e.preventDefault();
+            });
+
+            // ---- Hakkımda sayacı ----
+            const bio = document.getElementById('bioInput');
+            const counter = document.getElementById('bioCounter');
+            const upd = () => counter.textContent = `${bio.value.length} / 300`;
+            bio.addEventListener('input', upd); upd();
+
+            // ---- Şifre göster / gizle ----
+            document.querySelectorAll('[data-toggle-password]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const el = document.getElementById(btn.dataset.togglePassword);
+                    const show = el.type === 'password';
+                    el.type = show ? 'text' : 'password';
+                    btn.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+                });
+            });
+
+            // ---- Şifre gücü (Case 01 kurallarıyla aynı) ----
+            const pass = document.getElementById('Password_NewPassword');
+            const strength = document.getElementById('strength');
+            const strengthText = document.getElementById('strengthText');
+            const rules = {
+                length: v => v.length >= 8,
+                upper: v => /[A-ZÇĞİÖŞÜ]/.test(v),
+                lower: v => /[a-zçğıöşü]/.test(v),
+                digit: v => /\d/.test(v),
+                special: v => /[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]/.test(v),
+                unique: v => new Set(v).size >= 4
+            };
+            const labels = ['—', 'Zayıf', 'Orta', 'İyi', 'Güçlü'];
+            function updateStrength() {
+                const v = pass.value; let ok = 0;
+                for (const [name, test] of Object.entries(rules)) {
+                    const passed = test(v); if (passed) ok++;
+                    const li = document.querySelector(`[data-rule="${name}"]`);
+                    li.classList.toggle('ok', passed);
+                    li.querySelector('i').className = passed ? 'bi bi-check-circle-fill' : 'bi bi-circle';
+                }
+                const level = v.length === 0 ? 0 : ok <= 2 ? 1 : ok <= 4 ? 2 : ok === 5 ? 3 : 4;
+                strength.dataset.level = level;
+                strengthText.textContent = labels[level];
+            }
+            pass.addEventListener('input', updateStrength); updateStrength();
+
+            // ---- Kaydederken butonları kilitle ----
+            [['profileForm', 'saveProfileBtn', 'Kaydediliyor…'], ['passwordForm', 'savePasswordBtn', 'Değiştiriliyor…']].forEach(([f, b, t]) => {
+                document.getElementById(f).addEventListener('submit', function (e) {
+                    if (e.submitter?.hasAttribute('formnovalidate')) return;
+                    if (window.jQuery && !$(this).valid()) return;
+                    const btn = document.getElementById(b);
+                    btn.disabled = true;
+                    btn.innerHTML = `<span class="spinner-border spinner-border-sm"></span><span>${t}</span>`;
+                });
+            });
+
+            // Şifre formunda hata varsa o bölüme kaydır
+            if (document.querySelector('#security.is-focused')) document.getElementById('security').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        })();
+    </script>
+}

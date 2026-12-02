@@ -1,4 +1,17 @@
-﻿<!-- =================================================
+@model NavbarViewModel
+@{
+    var user = Model.User;
+    var fullName = user == null ? "Misafir" : $"{user.Name} {user.Surname}".Trim();
+    var email = user?.Email ?? "";
+    var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    var initials = parts.Length switch
+    {
+        0 => "?",
+        1 => parts[0][..Math.Min(2, parts[0].Length)].ToUpper(),
+        _ => $"{parts[0][0]}{parts[^1][0]}".ToUpper()
+    };
+}
+<!-- =================================================
              _Navbar.cshtml
              ================================================= -->
 <header class="app-navbar">
@@ -6,40 +19,78 @@
         <i class="bi bi-layout-sidebar"></i>
     </button>
 
-    <form class="navbar-search" role="search" action="#">
+    <form class="navbar-search" role="search" asp-controller="Message" asp-action="Inbox" method="get">
         <i class="bi bi-search"></i>
-        <input type="search" placeholder="Mesaj, kişi veya dosya ara…" aria-label="Genel arama">
+        <input type="search" name="search" placeholder="Gelen kutusunda ara: kişi, konu, içerik…" aria-label="Genel arama">
     </form>
 
     <div class="navbar-actions">
-        <button type="button" class="icon-btn" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Bildirimler" aria-label="Bildirimler">
-            <i class="bi bi-bell"></i>
-            <span class="notify-dot"></span>
-        </button>
-        <button type="button" class="icon-btn" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="Yardım" aria-label="Yardım">
-            <i class="bi bi-question-circle"></i>
-        </button>
+        <!-- CASE 16 — Bildirim zili: okunmamış mesajlar veritabanından -->
+        <div class="dropdown">
+            <button type="button" class="icon-btn notify-btn" data-bs-toggle="dropdown" aria-expanded="false"
+                    aria-label="Bildirimler: @Model.UnreadCount okunmamış mesaj" title="Bildirimler">
+                <i class="bi @(Model.UnreadCount > 0 ? "bi-bell-fill" : "bi-bell")"></i>
+                @if (Model.UnreadCount > 0)
+                {
+                    <span class="notify-count">@(Model.UnreadCount > 99 ? "99+" : Model.UnreadCount.ToString())</span>
+                }
+            </button>
+            <div class="dropdown-menu dropdown-menu-end notify-menu">
+                <div class="notify-head">
+                    <strong>Bildirimler</strong>
+                    <span>@(Model.UnreadCount > 0 ? $"{Model.UnreadCount} okunmamış" : "Hepsi okundu")</span>
+                </div>
+                @if (Model.LatestUnread.Count == 0)
+                {
+                    <div class="notify-empty"><i class="bi bi-check2-circle"></i> Yeni mesajın yok.</div>
+                }
+                @foreach (var n in Model.LatestUnread)
+                {
+                    <a asp-controller="Message" asp-action="MessageDetail" asp-route-id="@n.MessageId" class="notify-item">
+                        <span class="mail-avatar @MailDisplayHelper.AvatarClass(n.ContactEmail)">@MailDisplayHelper.Initials(n.ContactFullName)</span>
+                        <span class="notify-text">
+                            <strong>@n.ContactFullName</strong>
+                            <span>@n.Subject</span>
+                        </span>
+                        <time title="@MailDisplayHelper.FullDate(n.SendDate)">@MailDisplayHelper.FormatDate(n.SendDate)</time>
+                    </a>
+                }
+                <a asp-controller="Message" asp-action="Inbox" class="notify-all">Gelen kutusunu aç <i class="bi bi-arrow-right"></i></a>
+            </div>
+        </div>
 
         <span class="navbar-divider"></span>
 
         <div class="dropdown">
             <button type="button" class="user-toggle dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                <span class="user-avatar">AY</span>
+                @if (!string.IsNullOrEmpty(user?.ImageUrl))
+                {
+                    <img src="@(user?.ImageUrl)" alt="" class="user-avatar" style="object-fit:cover;" />
+                }
+                else
+                {
+                    <span class="user-avatar">@initials</span>
+                }
                 <span class="d-none d-md-block">
-                    <span class="user-name">Ahmet Yılmaz</span>
-                    <span class="user-email">ahmet.yilmaz@ornek.com</span>
+                    <span class="user-name">@fullName</span>
+                    <span class="user-email">@email</span>
                 </span>
                 <i class="bi bi-chevron-down d-none d-md-inline"></i>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
                 <li class="dropdown-header-user">
-                    <span class="user-name">Ahmet Yılmaz</span>
-                    <span class="user-email">ahmet.yilmaz@ornek.com</span>
+                    <span class="user-name">@fullName</span>
+                    <span class="user-email">@email</span>
                 </li>
-                <li><a class="dropdown-item" href="#"><i class="bi bi-person"></i>Profilim</a></li>
-                <li><a class="dropdown-item" href="#"><i class="bi bi-gear"></i>Ayarlar</a></li>
+                <li><a class="dropdown-item" asp-controller="Profile" asp-action="Index"><i class="bi bi-person"></i>Profilim</a></li>
+                <li><a class="dropdown-item" asp-controller="Profile" asp-action="Index" asp-fragment="security"><i class="bi bi-shield-lock"></i>Şifre Değiştir</a></li>
                 <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item item-logout" href="#"><i class="bi bi-box-arrow-right"></i>Çıkış Yap</a></li>
+                <li>
+                    @* Çıkış POST + CSRF token ile yapılır (güvenli çıkış) *@
+                    <form asp-controller="Login" asp-action="LogOut" method="post" class="m-0">
+                        <button type="submit" class="dropdown-item item-logout"><i class="bi bi-box-arrow-right"></i>Çıkış Yap</button>
+                    </form>
+                </li>
             </ul>
         </div>
     </div>

@@ -4,6 +4,7 @@
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>myacademy-identityemail-7c1f3e2a-5b84-4d0e-9a61-2f8d3c9b4e10</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

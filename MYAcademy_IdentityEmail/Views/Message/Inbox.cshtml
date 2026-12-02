@@ -1,72 +1,8 @@
-﻿@using System.Globalization
-@using MYAcademy_IdentityEmail.Entities
-@model List<Message>
-
+@model InboxViewModel
 @{
-    ViewData["Title"] = "Inbox";
+    ViewData["Title"] = "Gelen Kutusu";
     Layout = "~/Views/MessageLayout/Index.cshtml";
-
-    var tr = new CultureInfo("tr-TR");
-    var totalCount = Model?.Count ?? 0;
-    var unreadCount = Model?.Count(x => !x.IsRead) ?? 0;
-}
-
-@functions {
-    private static readonly CultureInfo Tr = new CultureInfo("tr-TR");
-    private static readonly string[] AvatarClasses =
-        { "avatar-sage", "avatar-mist", "avatar-sand", "avatar-peach", "avatar-stone", "avatar-rose" };
-
-    // "ayse.demir@ornek.com" -> "Ayse Demir"
-    public string SenderName(string? email)
-    {
-        if (string.IsNullOrWhiteSpace(email)) return "Bilinmeyen";
-        var local = email.Split('@')[0].Replace('.', ' ').Replace('_', ' ').Replace('-', ' ');
-        return Tr.TextInfo.ToTitleCase(local.ToLower(Tr));
-    }
-
-    // "Ayse Demir" -> "AD"
-    public string Initials(string name)
-    {
-        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0) return "?";
-        if (parts.Length == 1) return parts[0].Substring(0, Math.Min(2, parts[0].Length)).ToUpper(Tr);
-        return (parts[0][0].ToString() + parts[^1][0]).ToUpper(Tr);
-    }
-
-    // Aynı gönderen her zaman aynı rengi alır
-    public string AvatarClass(string? email)
-    {
-        var sum = (email ?? "").Sum(c => (int)c);
-        return AvatarClasses[sum % AvatarClasses.Length];
-    }
-
-    // Bugün -> 09:42, dün -> Dün, aynı yıl -> 9 Kas, eski -> 9 Kas 2025
-    public string FormatDate(DateTime date)
-    {
-        var today = DateTime.Today;
-        if (date.Date == today) return date.ToString("HH:mm", Tr);
-        if (date.Date == today.AddDays(-1)) return "Dün";
-        if (date.Year == today.Year) return date.ToString("d MMM", Tr);
-        return date.ToString("d MMM yyyy", Tr);
-    }
-
-    public string Preview(string? text, int max = 160)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return "";
-        var clean = System.Text.RegularExpressions.Regex.Replace(text, "<.*?>", " ").Trim();
-        return clean.Length <= max ? clean : clean.Substring(0, max).TrimEnd() + "…";
-    }
-
-    // Kategori adına göre etiket rengi
-    public string LabelClass(string? categoryName) => categoryName?.Trim().ToLower(Tr) switch
-    {
-        "iş" => "label-work",
-        "önemli" => "label-important",
-        "fatura" => "label-invoice",
-        "kişisel" => "label-personal",
-        "destek" => "label-support",
-        _ => "label-work"
-    };
+    var shown = Model.Messages.Count;
 }
 
 <main class="inbox-container">
@@ -75,32 +11,49 @@
         <div>
             <h1 class="inbox-title">
                 Gelen Kutusu
-                <span class="inbox-stat"><span id="totalCount">@totalCount</span> mesaj</span>
-                <span class="inbox-stat is-unread"><span id="unreadCount">@unreadCount</span> okunmamış</span>
+                <span class="inbox-stat"><span id="totalCount">@Model.TotalCount</span> mesaj</span>
+                <span class="inbox-stat is-unread"><span id="unreadCount">@Model.UnreadCount</span> okunmamış</span>
             </h1>
-            <p class="inbox-subtitle">Gelen mesajlarınızı görüntüleyin ve yönetin.</p>
+            <p class="inbox-subtitle">
+                @if (Model.IsSearching)
+                {
+                    <text><strong>“@Model.Search”</strong> için @shown sonuç bulundu.
+                        <a asp-action="Inbox" class="search-clear"><i class="bi bi-x-circle"></i> Aramayı temizle</a></text>
+                }
+                else
+                {
+                    <text>Gelen mesajlarınızı görüntüleyin ve yönetin.</text>
+                }
+            </p>
         </div>
-        <span class="inbox-updated"><i class="bi bi-arrow-repeat me-1"></i>Son eşitleme: bugün @DateTime.Now.ToString("HH:mm", tr)</span>
+        <span class="inbox-updated"><i class="bi bi-arrow-repeat me-1"></i>Son eşitleme: bugün @DateTime.Now.ToString("HH:mm", MailDisplayHelper.Tr)</span>
     </div>
 
     <!-- Filtreler ve arama -->
     <div class="inbox-filter-bar">
         <div class="inbox-filters" role="tablist">
             <button type="button" class="inbox-filter active" data-filter="all">
-                Tümü <span class="filter-count" data-count="all">@totalCount</span>
+                Tümü <span class="filter-count" data-count="all">@shown</span>
             </button>
             <button type="button" class="inbox-filter" data-filter="unread">
-                Okunmamış <span class="filter-count" data-count="unread">@unreadCount</span>
+                Okunmamış <span class="filter-count" data-count="unread">@Model.Messages.Count(m => !m.IsRead)</span>
+            </button>
+            <button type="button" class="inbox-filter" data-filter="starred">
+                <i class="bi bi-star-fill text-warning"></i> Yıldızlı <span class="filter-count" data-count="starred">@Model.Messages.Count(m => m.IsStarred)</span>
             </button>
         </div>
 
-        <div class="inbox-search">
+        @* Yazarken anında filtreler; Enter'a basınca sunucuda TAM içerikte arar *@
+        <form asp-action="Inbox" method="get" class="inbox-search" role="search">
             <i class="bi bi-search"></i>
-            <input type="search" id="inboxSearch" placeholder="Gönderen, konu veya içerikte ara" aria-label="Gelen kutusunda ara">
-        </div>
+            <input type="search" name="search" id="inboxSearch" value="@Model.Search"
+                   placeholder="Gönderen, konu veya içerikte ara (Enter)" aria-label="Gelen kutusunda ara">
+        </form>
     </div>
 
-    <section class="inbox-panel">
+    <form asp-action="MarkAsRead" method="post" id="bulkForm" class="inbox-panel">
+        <input type="hidden" name="search" value="@Model.Search" />
+        <input type="hidden" name="returnTo" value="Inbox" />
 
         <!-- Toplu işlem araç çubuğu -->
         <div class="inbox-toolbar" id="inboxToolbar">
@@ -108,71 +61,84 @@
 
             <span class="toolbar-divider"></span>
 
-            <button type="button" class="icon-btn bulk-action" id="markReadBtn" data-bs-toggle="tooltip" data-bs-title="Okundu olarak işaretle" aria-label="Okundu olarak işaretle">
+            <button type="submit" name="isRead" value="true" class="icon-btn bulk-action" data-bs-toggle="tooltip" data-bs-title="Okundu olarak işaretle" aria-label="Okundu olarak işaretle">
                 <i class="bi bi-envelope-open"></i>
             </button>
-            <button type="button" class="icon-btn bulk-action" id="markUnreadBtn" data-bs-toggle="tooltip" data-bs-title="Okunmadı olarak işaretle" aria-label="Okunmadı olarak işaretle">
+            <button type="submit" name="isRead" value="false" class="icon-btn bulk-action" data-bs-toggle="tooltip" data-bs-title="Okunmadı olarak işaretle" aria-label="Okunmadı olarak işaretle">
                 <i class="bi bi-envelope"></i>
             </button>
-            <button type="button" class="icon-btn bulk-action" id="deleteBtn" data-bs-toggle="tooltip" data-bs-title="Sil" aria-label="Sil">
+            @* CASE 10: aynı form, farklı action → seçilenler çöp kutusuna *@
+            @* CASE 11: seçilenlere etiket ver *@
+            <partial name="_LabelMenu" model="Model.Labels" view-data='new ViewDataDictionary(ViewData) { ["LabelMenuBulk"] = true }' />
+
+            <button type="submit" formaction="@Url.Action("MoveToTrash")" class="icon-btn bulk-action icon-danger" data-bs-toggle="tooltip" data-bs-title="Çöp kutusuna taşı" aria-label="Çöp kutusuna taşı">
                 <i class="bi bi-trash3"></i>
             </button>
 
             <span class="toolbar-divider"></span>
 
-            <a asp-action="Inbox" class="icon-btn" id="refreshBtn" data-bs-toggle="tooltip" data-bs-title="Yenile" aria-label="Yenile">
+            <a asp-action="Inbox" asp-route-search="@Model.Search" class="icon-btn" id="refreshBtn" data-bs-toggle="tooltip" data-bs-title="Yenile" aria-label="Yenile">
                 <i class="bi bi-arrow-clockwise"></i>
             </a>
 
             <span class="selection-info" id="selectionInfo"></span>
 
             <div class="toolbar-pagination">
-                <span>@(totalCount == 0 ? "0" : $"1–{totalCount}") / @totalCount</span>
-                <button type="button" class="icon-btn" disabled aria-label="Önceki sayfa"><i class="bi bi-chevron-left"></i></button>
-                <button type="button" class="icon-btn" disabled aria-label="Sonraki sayfa"><i class="bi bi-chevron-right"></i></button>
+                <span>@(shown == 0 ? "0" : $"1–{shown}") / @shown</span>
             </div>
         </div>
 
         <ul class="mail-list" id="mailList">
-            @if (Model != null)
+            @foreach (var mail in Model.Messages)
             {
-                foreach (var mail in Model)
-                {
-                    var name = SenderName(mail.SenderEmail);
-                    var categoryName = mail.Category?.CategoryName;
+                <li class="mail-item" data-id="@mail.MessageId" data-read="@(mail.IsRead ? "true" : "false")" data-starred="@(mail.IsStarred ? "true" : "false")">
+                    <label class="mail-select"><input class="form-check-input mail-check" type="checkbox" name="ids" value="@mail.MessageId" aria-label="Mesajı seç"></label>
+                    <button type="button" class="mail-star" data-star-id="@mail.MessageId" aria-pressed="@(mail.IsStarred ? "true" : "false")" aria-label="Yıldızla"><i class="bi @(mail.IsStarred ? "bi-star-fill" : "bi-star")"></i></button>
 
-                    <li class="mail-item" data-id="@mail.MessageId" data-read="@(mail.IsRead ? "true" : "false")">
-                        <label class="mail-select"><input class="form-check-input mail-check" type="checkbox" value="@mail.MessageId" aria-label="Mesajı seç"></label>
-                        <span class="mail-avatar @AvatarClass(mail.SenderEmail)">@Initials(name)</span>
-                        <span class="mail-sender" title="@mail.SenderEmail">@name</span>
-                        <a asp-controller="Message" asp-action="MessageDetail" asp-route-id="@mail.MessageId" class="mail-body">
-                            <span class="mail-subject">@mail.Subject</span>
-                            <span class="mail-preview">@Preview(mail.MessageDetail)</span>
-                        </a>
-                        <span class="mail-meta">
-                            @if (!string.IsNullOrEmpty(categoryName))
-                            {
-                                <span class="mail-label @LabelClass(categoryName)">@categoryName</span>
-                            }
-                            <time class="mail-date" datetime="@mail.SendDate.ToString("s")" title="@mail.SendDate.ToString("dd MMMM yyyy HH:mm", tr)">@FormatDate(mail.SendDate)</time>
-                        </span>
-                    </li>
-                }
+                    @if (!string.IsNullOrEmpty(mail.ContactImageUrl))
+                    {
+                        <img src="@mail.ContactImageUrl" alt="" class="mail-avatar" style="object-fit:cover;" />
+                    }
+                    else
+                    {
+                        <span class="mail-avatar @MailDisplayHelper.AvatarClass(mail.ContactEmail)">@MailDisplayHelper.Initials(mail.ContactFullName)</span>
+                    }
+
+                    <span class="mail-sender" title="@mail.ContactEmail">@mail.ContactFullName</span>
+
+                    <a asp-action="MessageDetail" asp-route-id="@mail.MessageId" class="mail-body">
+                        <span class="mail-subject">@mail.Subject</span>
+                        <span class="mail-preview">@mail.Preview</span>
+                    </a>
+
+                    <span class="mail-meta">
+                        @if (!string.IsNullOrEmpty(mail.CategoryName))
+                        {
+                            <span class="mail-label @MailDisplayHelper.LabelClass(mail.CategoryName)"><i class="bi @MailDisplayHelper.LabelIcon(mail.CategoryName)"></i> @mail.CategoryName</span>
+                        }
+                        @if (!mail.IsRead)
+                        {
+                            <span class="unread-pill" title="Okunmadı">Yeni</span>
+                        }
+                        <time class="mail-date" datetime="@mail.SendDate.ToString("s")" title="@MailDisplayHelper.FullDate(mail.SendDate)">@MailDisplayHelper.FormatDate(mail.SendDate)</time>
+                    </span>
+                </li>
             }
         </ul>
 
-        <!-- Liste boşsa veya filtre sonucu boşsa gösterilir -->
-        <div class="mail-empty" id="mailEmpty" @(totalCount == 0 ? "" : "hidden")>
-            <i class="bi bi-inbox"></i>
-            <strong>Mesaj bulunamadı</strong>
-            @(totalCount == 0 ? "Gelen kutunuzda henüz mesaj yok." : "Seçili filtre veya aramayla eşleşen bir mesaj yok.")
+        <!-- Boş durum -->
+        <div class="mail-empty" id="mailEmpty" hidden="@(shown > 0)">
+            <i class="bi @(Model.IsSearching ? "bi-search" : "bi-inbox")"></i>
+            <strong>@(Model.IsSearching ? "Sonuç bulunamadı" : "Gelen kutun boş")</strong>
+            <span id="mailEmptyText">@(Model.IsSearching ? "Farklı bir kelimeyle tekrar dene." : "Sana gelen mesajlar burada görünecek.")</span>
         </div>
 
         <div class="inbox-footer">
-            <span>Bu klasörde <span id="footerTotal">@totalCount</span> mesaj bulunuyor.</span>
-            <span class="d-none d-sm-inline">Mesajlar 30 gün sonra arşive taşınır.</span>
+            <span>Bu klasörde <span id="footerTotal">@Model.TotalCount</span> mesaj, <strong>@Model.UnreadCount</strong> okunmamış.</span>
         </div>
-    </section>
+    </form>
 </main>
 
-
+@section Scripts {
+    <script src="~/js/mail-list.js" asp-append-version="true"></script>
+}

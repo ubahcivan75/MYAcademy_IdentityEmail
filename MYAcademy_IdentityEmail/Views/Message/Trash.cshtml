@@ -1,0 +1,114 @@
+@model List<MessageListItemViewModel>
+@{
+    ViewData["Title"] = "Çöp Kutusu";
+    Layout = "~/Views/MessageLayout/Index.cshtml";
+    var count = Model.Count;
+}
+
+<main class="inbox-container trash">
+
+    <div class="inbox-header">
+        <div>
+            <h1 class="inbox-title">
+                <i class="bi bi-trash3-fill title-trash"></i> Çöp Kutusu
+                <span class="inbox-stat is-trash"><span>@count</span> mesaj</span>
+            </h1>
+            <p class="inbox-subtitle">Sildiğin mesajlar burada. Silme işlemi sadece senin kutunu etkiler; karşı taraf mesajı görmeye devam eder.</p>
+        </div>
+
+        @if (count > 0)
+        {
+            <form asp-action="EmptyTrash" method="post" class="m-0" onsubmit="return confirm('Çöp kutusundaki @count mesaj kalıcı olarak silinecek. Bu işlem geri alınamaz. Emin misin?');">
+                <button type="submit" class="btn-empty-trash"><i class="bi bi-x-octagon-fill"></i> Çöp kutusunu boşalt</button>
+            </form>
+        }
+    </div>
+
+    <div class="inbox-filter-bar">
+        <div class="inbox-filters">
+            <span class="draft-info"><i class="bi bi-info-circle"></i> Geri yüklenen mesaj eski klasörüne (Gelen / Gönderilenler) döner.</span>
+        </div>
+        <div class="inbox-search">
+            <i class="bi bi-search"></i>
+            <input type="search" id="inboxSearch" placeholder="Çöp kutusunda ara" aria-label="Çöp kutusunda ara">
+        </div>
+    </div>
+
+    <form asp-action="Restore" method="post" id="bulkForm" class="inbox-panel">
+        <input type="hidden" name="returnTo" value="Trash" />
+
+        <div class="inbox-toolbar" id="inboxToolbar">
+            <input class="form-check-input" type="checkbox" id="selectAll" data-bs-toggle="tooltip" data-bs-title="Tümünü seç" aria-label="Tümünü seç">
+            <span class="toolbar-divider"></span>
+
+            <button type="submit" class="icon-btn bulk-action icon-restore" data-bs-toggle="tooltip" data-bs-title="Geri yükle" aria-label="Geri yükle">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </button>
+            <button type="submit" formaction="@Url.Action("DeletePermanently")" class="icon-btn bulk-action icon-danger" id="purgeBtn"
+                    data-bs-toggle="tooltip" data-bs-title="Kalıcı olarak sil" aria-label="Kalıcı olarak sil">
+                <i class="bi bi-x-octagon"></i>
+            </button>
+
+            <span class="selection-info" id="selectionInfo"></span>
+            <div class="toolbar-pagination"><span>@count mesaj</span></div>
+        </div>
+
+        <ul class="mail-list" id="mailList">
+            @foreach (var mail in Model)
+            {
+                <li class="mail-item" data-id="@mail.MessageId" data-read="true">
+                    <label class="mail-select"><input class="form-check-input mail-check" type="checkbox" name="ids" value="@mail.MessageId" aria-label="Mesajı seç"></label>
+                    <span class="mail-star direction-icon @(mail.IsIncoming ? "is-in" : "is-out")" title="@(mail.IsIncoming ? "Gelen" : "Giden")">
+                        <i class="bi @(mail.IsIncoming ? "bi-arrow-down-left" : "bi-arrow-up-right")"></i>
+                    </span>
+
+                    <span class="mail-avatar @MailDisplayHelper.AvatarClass(mail.ContactEmail)">@MailDisplayHelper.Initials(mail.ContactFullName)</span>
+
+                    <span class="mail-sender" title="@mail.ContactEmail">
+                        @if (!mail.IsIncoming)
+                        {
+                            <span class="to-label">Kime:</span>
+                        }
+                        @mail.ContactFullName
+                    </span>
+
+                    <a asp-action="MessageDetail" asp-route-id="@mail.MessageId" class="mail-body">
+                        <span class="mail-subject">@mail.Subject</span>
+                        <span class="mail-preview">@mail.Preview</span>
+                    </a>
+
+                    <span class="mail-meta">
+                        @if (mail.DeletedAt.HasValue)
+                        {
+                            <time class="mail-date deleted-date" datetime="@mail.DeletedAt.Value.ToString("s")" title="Silinme: @MailDisplayHelper.FullDate(mail.DeletedAt.Value)">
+                                <i class="bi bi-trash3"></i> @MailDisplayHelper.FormatDate(mail.DeletedAt.Value)
+                            </time>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+
+        <div class="mail-empty" id="mailEmpty" hidden="@(count > 0)">
+            <i class="bi bi-trash3"></i>
+            <strong>Çöp kutun boş</strong>
+            <span>Sildiğin mesajlar burada görünür ve geri yüklenebilir.</span>
+        </div>
+
+        <div class="inbox-footer">
+            <span><i class="bi bi-arrow-down-left"></i> gelen · <i class="bi bi-arrow-up-right"></i> giden · Kalıcı silinen mesajlar geri getirilemez.</span>
+        </div>
+    </form>
+</main>
+
+@section Scripts {
+    <script src="~/js/mail-list.js" asp-append-version="true"></script>
+    <script>
+        // Kalıcı silme öncesi onay
+        document.getElementById('bulkForm').addEventListener('submit', e => {
+            if (e.submitter?.id !== 'purgeBtn') return;
+            const n = document.querySelectorAll('.mail-check:checked').length;
+            if (n > 0 && !confirm(n + ' mesaj senin için kalıcı olarak silinecek. Bu işlem geri alınamaz. Emin misin?')) e.preventDefault();
+        });
+    </script>
+}

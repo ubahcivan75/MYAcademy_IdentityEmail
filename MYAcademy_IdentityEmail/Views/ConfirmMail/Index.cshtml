@@ -1,0 +1,189 @@
+@model ConfirmMailViewModel
+@{
+    ViewData["Title"] = "E-posta Doğrulama";
+    ViewData["BrandTitle"] = "Son bir adım kaldı ✉";
+    ViewData["BrandText"] = "Hesabının sana ait olduğundan emin olmak için e-postana 6 haneli bir kod gönderdik.";
+    Layout = "~/Views/Shared/_AuthLayout.cshtml";
+
+    int remaining = (ViewBag.RemainingSeconds as int?) ?? 0;
+    int resendWait = (ViewBag.ResendWaitSeconds as int?) ?? 0;
+    int expireMinutes = (ViewBag.ExpireMinutes as int?) ?? 5;
+    bool hasEmail = !string.IsNullOrWhiteSpace(Model.Email);
+
+    // umit.bahcivan@gmail.com -> um*********@gmail.com
+    string Mask(string email)
+    {
+        var at = email.IndexOf('@');
+        if (at <= 2) return email;
+        return email[..2] + new string('•', Math.Min(at - 2, 8)) + email[at..];
+    }
+    var codeHasError = ViewData.ModelState["Code"]?.Errors.Count > 0;
+}
+
+<div class="auth-head text-center text-md-start">
+    <div class="verify-badge"><i class="bi bi-envelope-paper-heart"></i></div>
+    <h1 class="auth-title">E-postanı doğrula</h1>
+    <p class="auth-sub">
+        @if (hasEmail)
+        {
+            <text><strong class="text-dark">@Mask(Model.Email)</strong> adresine gönderdiğimiz 6 haneli kodu gir.</text>
+        }
+        else
+        {
+            <text>Kayıt olduğun e-posta adresini ve sana gelen 6 haneli kodu gir.</text>
+        }
+    </p>
+</div>
+
+<partial name="_AuthAlerts" />
+
+<form asp-controller="ConfirmMail" asp-action="Index" method="post" id="verifyForm" novalidate>
+    @if (hasEmail)
+    {
+        <input type="hidden" asp-for="Email" />
+    }
+    else
+    {
+        <div class="field @(ViewData.ModelState["Email"]?.Errors.Count > 0 ? "has-error" : "")">
+            <label asp-for="Email"></label>
+            <div class="input-wrap">
+                <i class="bi bi-envelope lead"></i>
+                <input asp-for="Email" type="email" placeholder="ahmet@ornek.com" autocomplete="email" />
+            </div>
+            <span asp-validation-for="Email" class="field-error"></span>
+        </div>
+    }
+
+    <input type="hidden" asp-for="Code" id="codeValue" />
+
+    <div class="code-inputs @(codeHasError ? "has-error shake" : "")" id="codeInputs">
+        @for (int i = 0; i < 6; i++)
+        {
+            <input type="text" inputmode="numeric" maxlength="1" autocomplete="@(i == 0 ? "one-time-code" : "off")"
+                   class="code-box" aria-label="@(i + 1). hane" autofocus="@(i == 0)" />
+            if (i == 2)
+            {
+                <span class="code-sep">–</span>
+            }
+        }
+    </div>
+    <span asp-validation-for="Code" class="field-error text-center d-block"></span>
+
+    <!-- Geri sayım -->
+    <div class="code-timer @(remaining == 0 ? "is-expired" : "")" id="codeTimer" data-seconds="@remaining" data-total="@(expireMinutes * 60)">
+        <div class="timer-track"><span id="timerFill"></span></div>
+        <div class="timer-text">
+            <i class="bi bi-stopwatch"></i>
+            <span id="timerText">@(remaining > 0 ? $"Kodun geçerlilik süresi: {remaining / 60:00}:{remaining % 60:00}" : "Kodun süresi doldu, yeni kod iste.")</span>
+        </div>
+    </div>
+
+    <button type="submit" class="btn-auth" id="verifyBtn">
+        <i class="bi bi-shield-check"></i><span>Hesabımı Doğrula</span>
+    </button>
+</form>
+
+<!-- Yeniden gönder (ayrı form, kendi CSRF token'ı var) -->
+<form asp-controller="ConfirmMail" asp-action="Resend" method="post" class="resend-form" id="resendForm">
+    <input type="hidden" name="email" value="@Model.Email" id="resendEmail" />
+    <span>Kod gelmedi mi?</span>
+    <button type="submit" class="btn-resend" id="resendBtn" data-wait="@resendWait" disabled="@(resendWait > 0)">
+        <i class="bi bi-arrow-repeat"></i>
+        <span id="resendText">@(resendWait > 0 ? $"Yeniden gönder ({resendWait} sn)" : "Kodu yeniden gönder")</span>
+    </button>
+</form>
+
+<p class="auth-switch"><a asp-controller="Login" asp-action="SignIn"><i class="bi bi-arrow-left"></i> Giriş ekranına dön</a></p>
+
+@section Scripts {
+    <script>
+        (function () {
+            const boxes = [...document.querySelectorAll('.code-box')];
+            const hidden = document.getElementById('codeValue');
+            const form = document.getElementById('verifyForm');
+            const wrap = document.getElementById('codeInputs');
+
+            function sync() {
+                hidden.value = boxes.map(b => b.value).join('');
+                boxes.forEach(b => b.classList.toggle('filled', b.value !== ''));
+            }
+
+            function fillFrom(start, text) {
+                const digits = text.replace(/\D/g, '').slice(0, 6 - start).split('');
+                digits.forEach((d, i) => boxes[start + i].value = d);
+                sync();
+                const next = Math.min(start + digits.length, 5);
+                boxes[next].focus();
+                if (hidden.value.length === 6) form.requestSubmit();   // 6 hane dolunca otomatik gönder
+            }
+
+            boxes.forEach((box, i) => {
+                box.addEventListener('input', () => {
+                    wrap.classList.remove('has-error', 'shake');
+                    if (box.value.length > 1) return fillFrom(i, box.value);
+                    box.value = box.value.replace(/\D/g, '');
+                    if (box.value && i < 5) boxes[i + 1].focus();
+                    sync();
+                    if (hidden.value.length === 6) form.requestSubmit();
+                });
+                box.addEventListener('keydown', e => {
+                    if (e.key === 'Backspace' && !box.value && i > 0) { boxes[i - 1].focus(); boxes[i - 1].value = ''; sync(); }
+                    if (e.key === 'ArrowLeft' && i > 0) boxes[i - 1].focus();
+                    if (e.key === 'ArrowRight' && i < 5) boxes[i + 1].focus();
+                });
+                box.addEventListener('paste', e => { e.preventDefault(); fillFrom(i, (e.clipboardData || window.clipboardData).getData('text')); });
+                box.addEventListener('focus', () => box.select());
+            });
+
+            form.addEventListener('submit', e => {
+                sync();
+                if (hidden.value.length !== 6) {
+                    e.preventDefault();
+                    wrap.classList.remove('shake'); void wrap.offsetWidth; wrap.classList.add('has-error', 'shake');
+                    return;
+                }
+                const btn = document.getElementById('verifyBtn');
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border" role="status"></span><span>Doğrulanıyor…</span>';
+            });
+
+            // E-posta alanı görünürse "yeniden gönder" formuyla eşle
+            const emailInput = form.querySelector('input[type=email]');
+            if (emailInput) emailInput.addEventListener('input', () => document.getElementById('resendEmail').value = emailInput.value);
+
+            // Geri sayım: kod süresi
+            const timer = document.getElementById('codeTimer');
+            const fill = document.getElementById('timerFill');
+            const text = document.getElementById('timerText');
+            let left = +timer.dataset.seconds;
+            const total = +timer.dataset.total;
+            const fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+            function tick() {
+                fill.style.width = (total ? Math.max(0, left / total * 100) : 0) + '%';
+                timer.classList.toggle('is-warning', left > 0 && left <= 60);
+                if (left <= 0) {
+                    timer.classList.add('is-expired');
+                    text.textContent = 'Kodun süresi doldu, yeni kod iste.';
+                    return;
+                }
+                text.textContent = 'Kodun geçerlilik süresi: ' + fmt(left);
+                left--;
+                setTimeout(tick, 1000);
+            }
+            tick();
+
+            // Geri sayım: yeniden gönder butonu
+            const resendBtn = document.getElementById('resendBtn');
+            const resendText = document.getElementById('resendText');
+            let wait = +resendBtn.dataset.wait;
+            function resendTick() {
+                if (wait <= 0) { resendBtn.disabled = false; resendText.textContent = 'Kodu yeniden gönder'; return; }
+                resendBtn.disabled = true;
+                resendText.textContent = `Yeniden gönder (${wait} sn)`;
+                wait--;
+                setTimeout(resendTick, 1000);
+            }
+            resendTick();
+        })();
+    </script>
+}

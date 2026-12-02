@@ -1,0 +1,26 @@
+@* TempData ile taşınan bildirimler + alana bağlı olmayan ModelState hataları *@
+@{
+    var success = TempData["AuthSuccess"] as string;
+    var warning = TempData["AuthWarning"] as string;
+    var generalErrors = ViewData.ModelState[string.Empty]?.Errors;
+}
+
+@if (!string.IsNullOrEmpty(success))
+{
+    <div class="auth-alert alert-success-soft" role="status">
+        <i class="bi bi-check-circle-fill"></i><span>@success</span>
+    </div>
+}
+@if (!string.IsNullOrEmpty(warning))
+{
+    <div class="auth-alert alert-warning-soft" role="alert">
+        <i class="bi bi-exclamation-triangle-fill"></i><span>@warning</span>
+    </div>
+}
+@if (generalErrors != null && generalErrors.Count > 0)
+{
+    <div class="auth-alert alert-danger-soft" role="alert">
+        <i class="bi bi-exclamation-octagon-fill"></i>
+        <span>@string.Join(" ", generalErrors.Select(e => e.ErrorMessage))</span>
+    </div>
+}

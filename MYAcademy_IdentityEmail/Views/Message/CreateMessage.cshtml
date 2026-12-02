@@ -1,271 +1,228 @@
-﻿@using MYAcademy_IdentityEmail.Entities
-@model Message
-
+@model CreateMessageViewModel
 @{
-    ViewData["Title"] = "Yeni Mesaj";
+    bool isDraft = Model.DraftId.HasValue;
+    var (title, subtitle, icon) = isDraft
+        ? ("Taslağı Düzenle", "Taslağını tamamla ve gönder ya da güncelleyip sonra devam et.", "bi-file-earmark-text-fill")
+        : Model.Mode switch
+    {
+        ComposeMode.Reply => ("Yanıtla", "Mesajı yanıtla; orijinal metin alıntı olarak altta duruyor.", "bi-reply-fill"),
+        ComposeMode.Forward => ("İlet", "Mesajı başka bir Postane kullanıcısına ilet.", "bi-forward-fill"),
+        _ => ("Yeni Mesaj", "Postane kullanıcılarından birine sistem içi mesaj gönder.", "bi-pencil-square")
+    };
+    ViewData["Title"] = title;
     Layout = "~/Views/MessageLayout/Index.cshtml";
+    bool HasError(string key) => ViewData.ModelState[key]?.Errors.Count > 0;
 }
-
-<style>
-    .compose-panel {
-        padding: 0;
-        overflow: hidden;
-    }
-
-    .compose-field {
-        display: flex;
-        align-items: center;
-        gap: .75rem;
-        padding: .85rem 1.25rem;
-        border-bottom: 1px solid rgba(0, 0, 0, .07);
-        transition: background-color .15s ease;
-    }
-
-    .compose-field:focus-within {
-        background-color: rgba(13, 110, 253, .03);
-    }
-
-    .compose-field label {
-        flex: 0 0 64px;
-        margin: 0;
-        font-size: .875rem;
-        font-weight: 500;
-        color: #6c757d;
-    }
-
-    .compose-field input {
-        flex: 1;
-        border: 0;
-        outline: 0;
-        background: transparent;
-        font-size: .95rem;
-        color: inherit;
-        min-width: 0;
-    }
-
-    .compose-field input::placeholder,
-    .compose-body textarea::placeholder {
-        color: #adb5bd;
-    }
-
-    .compose-field .field-icon {
-        color: #adb5bd;
-        font-size: 1rem;
-    }
-
-    .compose-from {
-        font-size: .95rem;
-        color: #495057;
-    }
-
-    .compose-body {
-        padding: 1rem 1.25rem .5rem;
-    }
-
-    .compose-body textarea {
-        width: 100%;
-        min-height: 320px;
-        border: 0;
-        outline: 0;
-        resize: vertical;
-        background: transparent;
-        font-size: .95rem;
-        line-height: 1.65;
-        color: inherit;
-    }
-
-    .compose-error {
-        display: block;
-        padding: 0 1.25rem .5rem calc(1.25rem + 64px + .75rem);
-        font-size: .8rem;
-        color: #dc3545;
-    }
-
-    .compose-error:empty {
-        display: none;
-    }
-
-    .compose-actions {
-        display: flex;
-        align-items: center;
-        gap: .5rem;
-        padding: .85rem 1.25rem;
-        border-top: 1px solid rgba(0, 0, 0, .07);
-        background: rgba(0, 0, 0, .015);
-    }
-
-    .compose-send {
-        display: inline-flex;
-        align-items: center;
-        gap: .5rem;
-        padding: .55rem 1.25rem;
-        border-radius: 999px;
-        font-weight: 500;
-    }
-
-    .compose-send .spinner-border {
-        width: 1rem;
-        height: 1rem;
-        border-width: .15em;
-    }
-
-    .compose-hint {
-        margin-left: auto;
-        font-size: .8rem;
-        color: #adb5bd;
-    }
-
-    .compose-hint kbd {
-        font-size: .7rem;
-        padding: .1rem .35rem;
-        background: #f1f3f5;
-        color: #6c757d;
-        border: 1px solid #dee2e6;
-        border-radius: 4px;
-        box-shadow: none;
-    }
-
-    .compose-counter {
-        font-size: .8rem;
-        color: #adb5bd;
-        font-variant-numeric: tabular-nums;
-    }
-
-    @@media (max-width: 575.98px) {
-        .compose-field label { flex-basis: 48px; }
-        .compose-error { padding-left: 1.25rem; }
-        .compose-hint { display: none; }
-    }
-</style>
 
 <main class="inbox-container">
 
     <div class="inbox-header">
         <div>
-            <h1 class="inbox-title">Yeni Mesaj</h1>
-            <p class="inbox-subtitle">Alıcıyı, konuyu ve mesajınızı yazıp gönderin.</p>
+            <h1 class="inbox-title"><i class="bi @icon compose-mode-icon mode-@Model.Mode.ToString().ToLower()"></i> @title</h1>
+            <p class="inbox-subtitle">@subtitle</p>
         </div>
-        <a asp-action="Sendbox" class="btn btn-sm btn-outline-secondary">
-            <i class="bi bi-send me-1"></i>Giden Kutusu
+        <a asp-action="@(isDraft ? "Drafts" : "Sendbox")" class="detail-back">
+            <i class="bi @(isDraft ? "bi-file-earmark-text" : "bi-send")"></i> @(isDraft ? "Taslaklar" : "Gönderilenler")
         </a>
     </div>
 
-    <form asp-action="CreateMessage" method="post" id="composeForm" autocomplete="off">
+    <form asp-action="CreateMessage" method="post" id="composeForm" autocomplete="off" novalidate>
+        <input type="hidden" asp-for="Mode" />
+        <input type="hidden" asp-for="SourceMessageId" />
+        <input type="hidden" asp-for="DraftId" />
+
         <section class="inbox-panel compose-panel">
 
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger m-3 mb-0"></div>
+            @if (Model.Mode != ComposeMode.New && Model.SourceMessageId.HasValue)
+            {
+                <!-- Yanıtlanan / iletilen mesaj bilgisi -->
+                <a asp-action="MessageDetail" asp-route-id="@Model.SourceMessageId" class="compose-source mode-@Model.Mode.ToString().ToLower()">
+                    <i class="bi @(Model.Mode == ComposeMode.Reply ? "bi-reply-fill" : "bi-forward-fill")"></i>
+                    <span>
+                        <strong>@(Model.Mode == ComposeMode.Reply ? "Yanıtlanıyor" : "İletiliyor"):</strong>
+                        @Model.SourceSubject <span class="text-muted-2">— @Model.SourcePerson</span>
+                    </span>
+                    <span class="compose-source-open">Orijinali aç <i class="bi bi-box-arrow-up-right"></i></span>
+                </a>
+            }
 
-            <!-- Gönderen (sunucu tarafında giriş yapan kullanıcıdan alınır) -->
+            @if (ViewData.ModelState[string.Empty]?.Errors.Count > 0)
+            {
+                <div class="compose-alert"><i class="bi bi-exclamation-octagon-fill"></i> @string.Join(" ", ViewData.ModelState[string.Empty]!.Errors.Select(e => e.ErrorMessage))</div>
+            }
+
+            <!-- Kimden: oturumdan gelir, değiştirilemez -->
             <div class="compose-field">
                 <label>Kimden</label>
-                <span class="compose-from">@(User.Identity?.Name ?? "—")</span>
+                <span class="compose-from"><i class="bi bi-person-check-fill text-success me-1"></i>@Model.SenderDisplay</span>
             </div>
 
-            <!-- Alıcı -->
-            <div class="compose-field">
-                <label asp-for="ReceiverEmail">Kime</label>
-                <input asp-for="ReceiverEmail" type="email" required
-                       placeholder="ornek@mail.com"
-                       aria-label="Alıcı e-posta adresi" autofocus>
-                <i class="bi bi-person field-icon"></i>
+            <!-- Kime -->
+            <div class="compose-field @(HasError("ReceiverEmail") ? "has-error" : "")" id="receiverField">
+                <label asp-for="ReceiverEmail"></label>
+                <input asp-for="ReceiverEmail" type="email" placeholder="ornek@mail.com" autofocus="@(Model.Mode != ComposeMode.Reply && string.IsNullOrEmpty(Model.ReceiverEmail))" spellcheck="false" />
+                <span class="recipient-status" id="recipientStatus" aria-live="polite"></span>
             </div>
             <span asp-validation-for="ReceiverEmail" class="compose-error"></span>
 
             <!-- Konu -->
-            <div class="compose-field">
-                <label asp-for="Subject">Konu</label>
-                <input asp-for="Subject" type="text" required maxlength="200"
-                       placeholder="Mesajın konusu"
-                       aria-label="Konu">
+            <div class="compose-field @(HasError("Subject") ? "has-error" : "")">
+                <label asp-for="Subject"></label>
+                <input asp-for="Subject" type="text" maxlength="150" placeholder="Mesajın konusu" autofocus="@(Model.Mode == ComposeMode.New && !string.IsNullOrEmpty(Model.ReceiverEmail))" />
             </div>
             <span asp-validation-for="Subject" class="compose-error"></span>
 
+            <!-- Etiket (kategori) -->
+            <div class="compose-field compose-labels @(HasError("CategoryId") ? "has-error" : "")">
+                <label>Etiket</label>
+                <div class="label-chips" role="radiogroup" aria-label="Etiket seç">
+                    @foreach (var c in Model.Categories)
+                    {
+                        <label class="label-chip @MailDisplayHelper.LabelClass(c.Text)">
+                            <input type="radio" name="CategoryId" value="@c.Value" checked="@c.Selected" />
+                            <span><i class="bi @MailDisplayHelper.LabelIcon(c.Text)"></i> @c.Text</span>
+                        </label>
+                    }
+                    @if (Model.Categories.Count == 0)
+                    {
+                        <span class="text-muted small">Henüz etiket yok. Uygulamayı yeniden başlat (etiketler otomatik eklenir).</span>
+                    }
+                </div>
+            </div>
+            <span asp-validation-for="CategoryId" class="compose-error"></span>
+
             <!-- Mesaj -->
-            <div class="compose-body">
-                <textarea asp-for="MessageDetail" required maxlength="5000"
-                          placeholder="Mesajınızı yazın…"
-                          aria-label="Mesaj içeriği"></textarea>
+            <div class="compose-body @(HasError("MessageDetail") ? "has-error" : "")">
+                <textarea asp-for="MessageDetail" maxlength="5000" autofocus="@(Model.Mode == ComposeMode.Reply)" placeholder="Mesajını yaz…" aria-label="Mesaj içeriği"></textarea>
             </div>
             <span asp-validation-for="MessageDetail" class="compose-error"></span>
 
             <!-- İşlemler -->
             <div class="compose-actions">
-                <button type="submit" class="btn btn-primary compose-send" id="sendBtn">
-                    <i class="bi bi-send-fill"></i>
-                    <span>Gönder</span>
+                <button type="submit" class="btn-send" id="sendBtn">
+                    <i class="bi bi-send-fill"></i><span>Gönder</span>
                 </button>
 
-                <a asp-action="Inbox" class="icon-btn" id="discardBtn"
-                   data-bs-toggle="tooltip" data-bs-title="Vazgeç" aria-label="Vazgeç">
-                    <i class="bi bi-trash3"></i>
-                </a>
+                <!-- CASE 08: Taslak olarak kaydet (zorunlu alan kontrolü yapılmaz) -->
+                <button type="submit" name="submitAction" value="draft" formnovalidate class="btn-draft" id="draftBtn"
+                        data-bs-toggle="tooltip" data-bs-title="Ctrl + S">
+                    <i class="bi bi-floppy2-fill"></i><span>@(isDraft ? "Taslağı güncelle" : "Taslak olarak kaydet")</span>
+                </button>
+
+                @if (isDraft)
+                {
+                    <button type="submit" formaction="@Url.Action("DeleteDrafts")" name="ids" value="@Model.DraftId" formnovalidate
+                            class="icon-btn icon-danger" id="deleteDraftBtn" data-bs-toggle="tooltip" data-bs-title="Taslağı sil" aria-label="Taslağı sil">
+                        <i class="bi bi-trash3"></i>
+                    </button>
+                }
+                else
+                {
+                    <a asp-action="Inbox" class="icon-btn" id="discardBtn" data-bs-toggle="tooltip" data-bs-title="Vazgeç" aria-label="Vazgeç">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                }
 
                 <span class="compose-counter ms-2" id="charCounter">0 / 5000</span>
-
-                <span class="compose-hint">
-                    <kbd>Ctrl</kbd> + <kbd>Enter</kbd> ile gönder
-                </span>
+                <span class="compose-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> gönder · <kbd>Ctrl</kbd>+<kbd>S</kbd> taslak</span>
             </div>
         </section>
     </form>
 </main>
 
-<script>
-    (function () {
-        const form = document.getElementById('composeForm');
-        const sendBtn = document.getElementById('sendBtn');
-        const textarea = form.querySelector('textarea');
-        const counter = document.getElementById('charCounter');
-        const discardBtn = document.getElementById('discardBtn');
-        let submitting = false;
+@section Scripts {
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js"></script>
+    <script>
+        (function () {
+            const form = document.getElementById('composeForm');
+            const sendBtn = document.getElementById('sendBtn');
+            const textarea = form.querySelector('textarea');
+            const counter = document.getElementById('charCounter');
+            const discardBtn = document.getElementById('discardBtn');
+            const receiverInput = document.getElementById('ReceiverEmail');
+            const receiverField = document.getElementById('receiverField');
+            const statusEl = document.getElementById('recipientStatus');
+            let submitting = false;
 
-        // Karakter sayacı
-        const updateCounter = () => {
-            counter.textContent = `${textarea.value.length} / ${textarea.maxLength}`;
-        };
-        textarea.addEventListener('input', updateCounter);
-        updateCounter();
+            // Karakter sayacı (son 200 karakterde turuncu)
+            const updateCounter = () => {
+                const len = textarea.value.length;
+                counter.textContent = `${len} / ${textarea.maxLength}`;
+                counter.classList.toggle('is-near', len > textarea.maxLength - 200);
+            };
+            textarea.addEventListener('input', updateCounter);
+            updateCounter();
 
-        // Ctrl/Cmd + Enter ile gönder
-        form.addEventListener('keydown', (e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                e.preventDefault();
-                form.requestSubmit();
+            // Alıcı anlık kontrol: alandan çıkınca sunucuya sor
+            let lastChecked = '';
+            async function checkRecipient() {
+                const email = receiverInput.value.trim();
+                if (email === lastChecked) return;
+                lastChecked = email;
+                receiverField.classList.remove('is-valid-recipient', 'is-invalid-recipient');
+                statusEl.innerHTML = '';
+                if (!email || !receiverInput.checkValidity() || !email.includes('@@')) return;
+
+                statusEl.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+                try {
+                    const res = await fetch('@Url.Action("CheckRecipient")?email=' + encodeURIComponent(email));
+                    const data = await res.json();
+                    if (data.exists) {
+                        receiverField.classList.add('is-valid-recipient');
+                        statusEl.innerHTML = '<i class="bi bi-check-circle-fill"></i> ' + escapeHtml(data.fullName);
+                    } else {
+                        receiverField.classList.add('is-invalid-recipient');
+                        statusEl.innerHTML = '<i class="bi bi-x-circle-fill"></i> Kayıtlı kullanıcı değil';
+                    }
+                } catch { statusEl.innerHTML = ''; }
             }
-        });
+            const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            receiverInput.addEventListener('blur', checkRecipient);
+            receiverInput.addEventListener('input', () => { lastChecked = ''; receiverField.classList.remove('is-valid-recipient', 'is-invalid-recipient'); statusEl.innerHTML = ''; });
+            if (receiverInput.value) checkRecipient();
 
-        // Çift gönderimi engelle
-        form.addEventListener('submit', (e) => {
-            if (!form.checkValidity()) return;
-            if (submitting) { e.preventDefault(); return; }
-            submitting = true;
-            sendBtn.disabled = true;
-            sendBtn.innerHTML = '<span class="spinner-border" role="status" aria-hidden="true"></span><span>Gönderiliyor…</span>';
-        });
+            // Ctrl/Cmd + Enter → gönder, Ctrl/Cmd + S → taslak kaydet
+            const draftBtn = document.getElementById('draftBtn');
+            document.addEventListener('keydown', e => {
+                if (!(e.ctrlKey || e.metaKey)) return;
+                // click() kullanıyoruz: jQuery Validation "formnovalidate" butonunu tıklamadan anlar
+                if (e.key === 'Enter') { e.preventDefault(); sendBtn.click(); }
+                if (e.key.toLowerCase() === 's') { e.preventDefault(); draftBtn.click(); }
+            });
 
-        // Yazılmış bir taslak varken vazgeçerken onay iste
-        const isDirty = () =>
-            [...form.querySelectorAll('input[type=email], input[type=text], textarea')]
-                .some(el => el.value.trim() !== '');
+            // Çift gönderimi engelle
+            form.addEventListener('submit', e => {
+                const action = e.submitter;
+                // Taslak kaydet / taslak sil: doğrulama yok, sayfadan çıkış uyarısı da yok
+                if (action && action.hasAttribute('formnovalidate')) {
+                    if (action.id === 'deleteDraftBtn' && !confirm('Bu taslak kalıcı olarak silinecek. Emin misin?')) { e.preventDefault(); return; }
+                    if (submitting) { e.preventDefault(); return; }
+                    submitting = true;   // Butonu disable etmiyoruz: name/value'su sunucuya gitmeli
+                    if (action.id === 'draftBtn') action.innerHTML = '<span class="spinner-border spinner-border-sm"></span><span>Kaydediliyor…</span>';
+                    return;
+                }
+                if (window.jQuery && !$(form).valid()) return;
+                if (submitting) { e.preventDefault(); return; }
+                submitting = true;
+                sendBtn.disabled = true;
+                sendBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span><span>Gönderiliyor…</span>';
+            });
 
-        discardBtn.addEventListener('click', (e) => {
-            if (isDirty() && !confirm('Yazdığınız mesaj silinecek. Emin misiniz?')) {
-                e.preventDefault();
-                return;
-            }
-            submitting = true; // onaylandı, sayfadan çıkış uyarısını atla
-        });
+            // Yanıtta imleç alıntının ÜSTÜNDE başlasın
+            if (document.activeElement === textarea) { textarea.setSelectionRange(0, 0); textarea.scrollTop = 0; }
 
-        // Kaydedilmemiş taslakla sayfadan çıkarken tarayıcı uyarısı
-        window.addEventListener('beforeunload', (e) => {
-            if (!submitting && isDirty()) e.preventDefault();
-        });
-
-        // Bootstrap tooltip'leri
-        if (window.bootstrap?.Tooltip) {
-            form.querySelectorAll('[data-bs-toggle="tooltip"]')
-                .forEach(el => new bootstrap.Tooltip(el));
-        }
-    })();
-</script>
-
+            // Sayfa açıldıktan sonra DEĞİŞTİRİLMİŞ bir şey varsa vazgeçerken onay iste
+            // (yanıt/iletmede önceden doldurulan alıntı tek başına "değişiklik" sayılmaz)
+            const fields = [receiverInput, form.querySelector('#Subject'), textarea];
+            const initial = fields.map(el => el.value);
+            const isDirty = () => fields.some((el, i) => el.value !== initial[i]);
+            discardBtn?.addEventListener('click', e => {
+                if (isDirty() && !confirm('Yazdığın mesaj silinecek. Emin misin?')) { e.preventDefault(); return; }
+                submitting = true;
+            });
+            window.addEventListener('beforeunload', e => { if (!submitting && isDirty()) e.preventDefault(); });
+        })();
+    </script>
+}

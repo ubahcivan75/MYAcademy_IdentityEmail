@@ -1,7 +1,7 @@
 ﻿<head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gelen Kutusu — Postane</title>
+    <title>@(ViewData["Title"] ?? "Postane") — Postane</title>
 
     <!-- Yazı tipi: Inter (Türkçe karakter desteği için latin-ext dahil) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1243,4 +1243,6 @@
             }
     </style>
    
+    <!-- Case 04+: mesaj ekranlarının ek stilleri -->
+    <link href="~/css/mail.css" rel="stylesheet" asp-append-version="true" />
 </head>
